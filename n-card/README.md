@@ -1,5 +1,7 @@
 # NRIO DLDI reconstruction
 
+[Main ROM C reconstruction and stock XMenu launch research](main-rom/) covers the first-stage loader, ARM7 handoff, physical file map, and save-selector commands. It is a host-buildable model, not a replacement boot ROM.
+
 The default build compiles all 60 N-Card driver routines from C, covering the DLDI interface, Slot-1 command transport, NAND access with ECC, and flash translation layer. The optional matching build reproduces all 19,724 bytes of XuluMenu's `nrio.dldi` using 52 C routines and eight assembly routines. Both builds use an assembly DLDI header and data tables, together with startup and division code from the historical devkitARM toolchain. [Pinned XuluMenu reference](https://github.com/ApacheThunder/XuluMenu/blob/7ceabcbc9331f84a8c4fcde38b6f60193405ee8a/nrio.dldi)
 
 ## Build and compare
