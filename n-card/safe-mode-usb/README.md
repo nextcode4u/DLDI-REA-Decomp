@@ -40,3 +40,5 @@ Use Python and Unicorn 2.1.4. Supply the stock DLL extracted from `nand_stable_2
 python -m pip install unicorn==2.1.4
 python replay.py /path/to/UsbDll.dll /path/to/nrio_stage2.nds
 ```
+
+[Follow-up on Apache Thunder’s packages and nrioTool spare replay](APACHE-SAMPLES.md).
