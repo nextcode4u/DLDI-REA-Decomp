@@ -55,3 +55,5 @@ All eight samples in Apache Thunder's archive start with the same `gao` signatur
 Both `74 33` and `6B 20` occur on 128 MiB carts, and the two 256 MiB samples have different pairs. This argues against the pair encoding capacity alone. Byte `0x13` is `4F` on all four 128 MiB observations and `CF` on all four 256 MiB or larger observations in this archive. `CF` does not distinguish those larger capacities. The DS Linker archive contains repeat captures, so eight backups are not eight independent measurements. The host didn't reveal how these values are written or the ASIC behavior. This does not add a write option to nrioTool.
 
 To settle the remaining question, find a NAND-capable archival client that consumes a save setting or compare paired before/after captures on one cart with a verified writer. Do not infer a safe recovery value from the cart label or chip size alone.
+
+**Follow-up.** The [safe-mode comparison](../safe-mode-usb/) found all three pairs in the later Windows `UsbDll.dll`, which writes them into the `gao` prefix before sending it. DSFlash2 0.3Z remains a separate NOR path.
