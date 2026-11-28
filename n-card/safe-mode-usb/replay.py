@@ -77,7 +77,7 @@ def host(dll, pc, args, block=None):
     return frames
 
 
-def target(arm9, cdb, length, page, spare):
+def target(arm9, cdb, length, page, spare, *, dispatcher_shift=0):
     uc = Uc(UC_ARCH_ARM, UC_MODE_ARM)
     uc.mem_map(BASE, 0x00400000)
     uc.mem_map(STOP, 0x1000)
@@ -93,9 +93,10 @@ def target(arm9, cdb, length, page, spare):
     uc.mem_write(0x02014000, U32.pack(0x10000))
     uc.reg_write(UC_ARM_REG_SP, 0x023ff000)
     uc.reg_write(UC_ARM_REG_LR, STOP)
-    uc.emu_start(0x020021ac, STOP, count=4000)
+    uc.emu_start(0x020021ac + dispatcher_shift, STOP, count=4000)
     assert uc.reg_read(UC_ARM_REG_PC) == STOP
-    assert read32(uc, 0x02024128) == 0x02005150
+    callback = 0x02005150 + dispatcher_shift
+    assert read32(uc, 0x02024128) == callback
     assert read32(uc, 0x02014008) == length
     assert uc.mem_read(0x020140b2, 1) == b"\x01"
 
@@ -141,7 +142,7 @@ def target(arm9, cdb, length, page, spare):
     for reg, value in ((UC_ARM_REG_R0, 0x0201408f), (UC_ARM_REG_R1, length),
                        (UC_ARM_REG_R2, length * 2), (UC_ARM_REG_LR, STOP)):
         uc.reg_write(reg, value)
-    uc.emu_start(0x02005150, STOP, count=100000)
+    uc.emu_start(callback, STOP, count=100000)
     assert uc.reg_read(UC_ARM_REG_PC) == STOP
     return code, commands, fifo
 
@@ -186,6 +187,23 @@ def check(dll, arm9):
     print("0xA00 USB logo path forwards 2,048 main plus 64 host spare bytes verbatim")
     assert target(arm9, cdb[:4] + bytes(4) + cdb[8:], length, page, spare) == ([], [], [])
     print("This safe-mode ROM rejects address zero before issuing NAND program commands")
+
+    for address, accepted in (
+        (0, False), (0x3f800, False), (0x40000, True),
+        (0xfc0000, True), (0xfc0800, False),
+        (0x0ffff800, False), (0x10000000, False), (0x10000800, False),
+    ):
+        [(cdb, direction, length, payload)] = host(
+            dll, 0x403528, (address, None, len(page)), page
+        )
+        assert int.from_bytes(cdb[4:8], "big") == address
+        assert not direction and length == len(page) and payload == page
+        code, frames, fifo = target(arm9, cdb, length, page, spare)
+        if accepted:
+            assert len(code) == 2 and len(frames) == 5 and len(fifo) == 512
+        else:
+            assert not (code or frames or fifo)
+    print("DLL keeps full USB addresses across 256 MiB. Stock ARM9 rejects them.")
 
 
 if __name__ == "__main__":

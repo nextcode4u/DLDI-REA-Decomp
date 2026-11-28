@@ -20,6 +20,8 @@ The answer depends on which write path is used:
 
 The ARM9 program and erase helpers in these two ROM samples reject addresses below `0x40000` and above `0xFC0000` in this command address space. The replay specifically checks that a program at zero is rejected. The DLL logo routine does send a page-zero request, so **finding its boot data does not imply stock safe mode will install it into block 0**. The alternate endpoint and permitted write conditions still need tracing. No cart or device was accessed by this test.
 
+See [Stock USB updater write limits](WRITE-LIMITS.md) for the Windows write loop, the 256 MiB replay, and the unused logo exports.
+
 ## Who writes the save bytes?
 
 The later Windows DLL export `_nand_writelogob` at x86 VA `0x004038e4` builds the `gao` prefix on the PC and selects its bytes before USB transfer. Four original-binary replays confirmed this mapping:
