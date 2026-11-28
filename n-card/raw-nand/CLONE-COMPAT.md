@@ -43,10 +43,10 @@ be patched. The two diagnostic fingerprints alone cannot authorize an upgrade.
   between pairs (`DCA3E6FC` and `FB3145A0`). The stock ARM7 hashes differ too.
   This helps identify the ROM and compare results. It does not prove which
   command or timing causes the FPGA failure. Test the cart's own ROM first.
-- **Ultra N-Card 1.23o.** The original May 2007 listing is still online, but its
-  file link redirects to FileTrip and the downloaded responses were HTML, not
-  an archive. No distinct image or layout is verified. Don't assume it is the
-  same image as Fire Link 1.23o. [Original upload listing](https://gbatemp.net/download/ultra-n-card-card-update.458/)
+- **Ultra N-Card 1.23o.** The final [Fire Card archive](https://github.com/m4x10187/fire-card-archive/tree/fefbab9379cea9f12159efa934173d63e7647324/Ultra%20N-Card) preserves the Windows updater.
+  Its `NAND_ENG_123o.nds` has the same first-sector and logical `0x8000` CRCs
+  as the existing Fire Link 1.23o diagnostic entry. This is not a
+  physical NAND capture and does not establish safe writes.
 - **NinjaPass Jr.** A contemporary account reports that the NinjaPass download
   was called `dsflash2.exe` and could write an Ultra FlashPass. The same source
   is explicitly unsure about the Junior board. A NinjaPass-branded `DSGB` ROM
