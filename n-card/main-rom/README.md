@@ -56,6 +56,8 @@ selected by the save mode. Stock XMenu also prepares a `.SAV` path and
 can make additional command calls after that setup. We have not
 reconstructed the entire save lifecycle or every ROM/save map variant.
 The database’s numeric values are not claimed as physical save sizes.
+[Autorun save slots and XMenu’s 4 Mbit patch](AUTORUN-SAVE.md) documents
+the three stock uDisk slots and the XMenu ARM7 overlay confirmed in replay.
 No save configuration instruction was identified in the first-stage
 cartridge load sequence. Whether a direct-boot bootleg gets its save
 setting from the raw prefix, another NAND region, or an ASIC default is
@@ -76,6 +78,7 @@ python3 tests/inspect_capture.py cart-rom.nds main.bin spare.bin
 # The replay tests also need Python Unicorn 2.x and your own input files.
 python3 tests/trace_original.py cart-rom.nds
 python3 tests/trace_xmenu.py xmenu.dat
+python3 tests/trace_autorun_save.py udisk.nds xmenu.dat
 ```
 
 The original ARM9 replay matched all nine transfers for a synthetic next
