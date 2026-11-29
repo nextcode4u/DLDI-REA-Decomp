@@ -39,4 +39,21 @@ The tests need a host C compiler, Python with Unicorn, mtools, and `readelf`.
 Override `HOST_CC`, `PYTHON`, or `READELF` as needed. The normal build does
 not require those tests or tools.
 
-The host tests emulate the relocated driver for file writes, deletes, and remounts with both erase-block geometries. A separate test checks data, ECC, spare bytes, and aborts before program-confirm. A physical-cart test of this specific BlocksDS build is still pending.
+The host tests emulate the relocated driver for file writes, deletes, and remounts with both erase-block geometries. A separate test checks data, ECC, spare bytes, and aborts before program-confirm. Apache Thunder confirmed file copies and homebrew launches in GM9Nrio with the position-independent 16 KiB driver. The separate trace build also completed buffered sequential writes on hardware. [Benchmark results and buffer setting](bench/README.md#hardware-results).
+
+There is one regular 16 KiB binary for both older ARM9 loaders and
+ARM7-based loaders such as Calico. The block table is checked for aliases
+in 4096-block windows to fit the smaller stack. Larger maps take more
+than one validation pass at startup, and each pass must match the map
+fingerprints from the first. Host tests cover startup, unaligned reads
+and writes, and cross-zone aliases while reserving stack space for the
+caller.
+
+Apache Thunder confirmed the same low-stack driver on hardware in both
+setups. Prepatched Calico hbmenu 0.11.0 mounted the cart and launched GM9i,
+where a copied file had a matching SHA-1. Directly patched pre-expansion
+GM9i (`e0e517d`) also passed file-copy tests and launched the benchmark.
+The benchmark ran as usual after setting the C buffer.
+
+For benchmark write errors, see the [first failure diagnostic](bench/README.md).
+`make TRACE=1` builds the separate instrumented driver.
