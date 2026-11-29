@@ -361,6 +361,12 @@ NRIO_ROUTINE(0908) void nrio_write_nand_sector_raw(const u8 *input, u32 sector)
 #endif
 }
 
+/* These constraints reproduce the original ARM GCC 4.1 code generation.
+   On other builds, a call in the loop can overwrite LR. */
+#if __GNUC__ == 4 && __GNUC_MINOR__ == 1 && !defined(__thumb__)
+#define NRIO_MATCH_LEGACY_SPARE_REGISTERS 1
+#endif
+
 NRIO_ROUTINE(0758) void nrio_write_nand_spare(const u32 *input)
 {
     if ((nrio_nand_address & 0xfffc0000u) == 0) {
@@ -374,9 +380,12 @@ NRIO_ROUTINE(0758) void nrio_write_nand_spare(const u32 *input)
 #endif
 
     const void *end = input + 16;
-    /* Keep the post-incrementing load in the register used by the original. */
+#ifdef NRIO_MATCH_LEGACY_SPARE_REGISTERS
     register const u32 *cursor __asm__("lr") = input;
     __asm__ ("" : "+r"(cursor));
+#else
+    const u32 *cursor = input;
+#endif
 
     CARD_COMMAND[0] = 0xd1;
     CARD_COMMAND[1] = 0x44;
@@ -400,19 +409,23 @@ NRIO_ROUTINE(0758) void nrio_write_nand_spare(const u32 *input)
 
 NRIO_ROUTINE(0838) void nrio_finish_nand_write(const u32 *input)
 {
-    /* Match GCC's register assignments for the input and FIFO cursor. */
 #ifdef NRIO_UNIFIED
     if (nrio_bus_fault) return;
 #endif
+#ifdef NRIO_MATCH_LEGACY_SPARE_REGISTERS
     register u32 start __asm__("ip") = (u32)input;
     __asm__ ("" : "+r"(start));
+#endif
     if ((nrio_nand_address & 0xfffc0000u) == 0) {
         return;
     }
     CARD_COMMAND[0] = 0xd1;
+#ifdef NRIO_MATCH_LEGACY_SPARE_REGISTERS
     register const u32 *cursor __asm__("lr") = (const u32 *)start;
-    /* Keep cursor setup ahead of the second command byte. */
     __asm__ ("" : "+r"(cursor) : "r"(0x44), "m"(CARD_COMMAND[1]));
+#else
+    const u32 *cursor = input;
+#endif
     CARD_COMMAND[1] = 0x44;
     CARD_COMMAND[6] = 0;
     const void *end = cursor + 16;

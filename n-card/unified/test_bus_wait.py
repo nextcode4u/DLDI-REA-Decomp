@@ -100,12 +100,30 @@ def test(elf, library):
     assert not arm.word("nrio_bus_fault")
     assert b"".join(struct.pack("<I", w) for w in stream) == payload[1:] + b"\xff"
 
+    # Exercise the real page-finalize path. The round-trip harness mocks
+    # it, so it would miss a compiler clobbering the spare cursor in LR.
+    spare = bytes(i ^ 0x55 for i in range(64))
+    u.mem_write(BUFFER, spare)
+    for fn in ("nrio_finish_nand_write", "nrio_write_nand_spare"):
+        if fn not in arm.symbols:  # The standalone spare writer can be GC'd.
+            continue
+        if fn in arm.hooks:
+            u.hook_del(arm.hooks[fn])
+        commands.clear()
+        arm.call(fn, BUFFER, limit=1000000)
+        written = b"".join(cmd[2:6] for cmd in commands if cmd.startswith(b"\xd1\x44"))
+        assert written == spare, (fn, len(written))
+        confirms = [i for i, cmd in enumerate(commands) if cmd.startswith(b"\xd1\x61\x10")]
+        assert len(confirms) == 1
+        assert sum(cmd.startswith(b"\xd1\x44") for cmd in commands[:confirms[0]]) == 16
+        assert not arm.word("nrio_bus_fault")
+
     nand_busy = True
     commands.clear()
     arm.call("nrio_wait_nand")
     assert arm.word("nrio_bus_fault")
     assert len(commands) == 8192
-    print("Slot-1 fault checks passed: stuck busy, short FIFO, no partial commit, and startup retry.")
+    print("Slot-1 fault checks passed: stuck busy, short FIFO, no partial commit, spare stream, and startup retry.")
 
 
 if __name__ == "__main__":

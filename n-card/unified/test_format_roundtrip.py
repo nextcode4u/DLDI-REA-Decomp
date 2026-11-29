@@ -33,16 +33,28 @@ class Driver:
         self.nand, self.library = nand, library
         self.data_base, self.erase_pages, self.nand_id = data_base, erase_pages, nand_id
         image = bytearray(elf.with_suffix(".dldi").read_bytes())
-        symbols = subprocess.check_output([os.getenv("NM", "arm-none-eabi-nm"), str(elf)], text=True)
-        self.symbols = {line.split()[2]: int(line.split()[0], 16)
-                        for line in symbols.splitlines() if len(line.split()) == 3}
-        base, _, _, _, got, got_end, _, bss_end = struct.unpack_from("<8I", image, 0x40)
-        assert image[0x60:0x68] == b"NRIO\x23\x00\x00\x00" and bss_end - base <= 0x8000
+        symbols = subprocess.check_output(
+            [os.getenv("READELF", "readelf"), "-sW", str(elf)], text=True)
+        # ELF function values preserve the Thumb bit that nm omits.
+        self.symbols = {fields[7]: int(fields[1], 16)
+                        for line in symbols.splitlines()
+                        if len(fields := line.split()) == 8
+                        and fields[0][:-1].isdigit() and fields[6] != "UND"}
+        base, data_end, glue, glue_end, got, got_end, bss, bss_end = struct.unpack_from("<8I", image, 0x40)
+        assert image[0x60:0x68] == b"NRIO\x23\x00\x00\x00"
+        allocation = 1 << image[13]
+        assert bss_end - base <= allocation <= 0x8000 and len(image) <= allocation
         self.delta = BASE - base
-        for at in range(got - base, got_end - base, 4):
-            ptr, = struct.unpack_from("<I", image, at)
-            if base <= ptr < bss_end:
-                struct.pack_into("<I", image, at, ptr + self.delta)
+        fix = image[14]
+        image.extend(bytes(allocation - len(image)))
+        for flag, start, end in ((1, base, data_end), (2, glue, glue_end), (4, got, got_end)):
+            if fix & flag:
+                for at in range(start - base, end - base):
+                    ptr, = struct.unpack_from("<I", image, at)
+                    if base <= ptr < base + allocation:
+                        struct.pack_into("<I", image, at, ptr + self.delta)
+        if fix & 8:
+            image[bss - base:bss_end - base] = bytes(bss_end - bss)
         self.cpu = Uc(UC_ARCH_ARM, UC_MODE_ARM)
         self.cpu.mem_map(BASE, 0x8000)
         self.cpu.mem_map(STOP, 0x30000)
@@ -66,7 +78,7 @@ class Driver:
         return self.symbols[name] + self.delta
 
     def hook(self, name, fn):
-        loc = self.addr(name)
+        loc = self.addr(name) & ~1
         self.hooks[name] = self.cpu.hook_add(UC_HOOK_CODE, lambda *_: fn(), begin=loc, end=loc)
 
     def arg(self, i):
