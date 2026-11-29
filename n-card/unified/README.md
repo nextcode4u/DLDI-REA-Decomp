@@ -8,7 +8,7 @@ This does not change the driver installed inside stock firmware or the separate 
 
 ## Build and test
 
-From `n-card/` with devkitARM r20:
+Use [BlocksDS](../blocksds/) for a modern standalone build. nrioTool still embeds the verified r20 binary. From `n-card/`, the existing r20 commands are:
 
 ```sh
 make DEVKITPRO=/path/to/r20-sdk UNIFIED=1

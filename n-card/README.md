@@ -6,15 +6,17 @@
 
 The default build compiles all 60 N-Card driver routines from C, covering the DLDI interface, Slot-1 command transport, NAND access with ECC, and flash translation layer. The optional matching build reproduces all 19,724 bytes of XuluMenu's `nrio.dldi` using 52 C routines and eight assembly routines. Both builds use an assembly DLDI header and data tables, together with startup and division code from the historical devkitARM toolchain. [Pinned XuluMenu reference](https://github.com/ApacheThunder/XuluMenu/blob/7ceabcbc9331f84a8c4fcde38b6f60193405ee8a/nrio.dldi)
 
-## Build and compare
+## Choose a build
 
-Use devkitARM r20 with its GCC 4.1.1, binutils, and an era-compatible libnds installed beside it in the standard devkitPro layout. The build includes the SDK's original `ds_rules` and uses `<nds.h>` for the SDK types and card register definitions. The linker pulls in `libgcc` support. libfat is a consumer of the DLDI interface, so there is no libfat link dependency. Both driver Makefiles share [the r20 toolchain setup](toolchain/r20.mk). MSYS2 and native shells use extensionless tool names. Under WSL, the setup can also run the Windows r20 archive and translate the SDK paths for those tools. [Archived devkitARM r20](https://wii.leseratte10.de/devkitPro/devkitARM/r20%20%282007%29/)
+- [BlocksDS](blocksds/) builds the modern read/write C driver with current libnds headers and the Wonderful toolchain. It does not use r20 or aim for a byte match.
+- [devkitARM r20](r20/) keeps the historical GCC 4.1.1 builds, including the exact reference match. Existing commands run from `n-card/` still work and keep their original `build/` output paths.
+
+Both use the same `source/` tree. The BlocksDS and r20 builds have separate linker scripts and build directories.
 
 ```sh
-make DEVKITPRO=/path/to/r20-sdk
+make -C blocksds
+make -C r20 DEVKITPRO=/path/to/r20-sdk
 ```
-
-In this workspace the SDK root is `/mnt/d/WORKSPACES/jenesisds-r20-sdk.A6WpYa`. The default build writes `build/nrio.dldi`, `build/nrio.elf`, and `build/nrio.map`. The checked-in C binary and comparison report are in [compiled-from-c](compiled-from-c/).
 
 nrioTool uses the [unified C driver](unified/README.md) for read-only diagnostics and writable filesystem access. The [earlier experimental read-only build](experimental/README.md) is still available for comparison. Neither changes the historical matching build.
 
@@ -40,7 +42,7 @@ After building both configurations, run the ARM926 differential checks with Pyth
 python3 scripts/check_c_behavior.py
 ```
 
-The checks compare function results, driver state, buffer writes, and Slot-1 traffic with scripted NAND I/O. They cover 416 scenarios each at the original and relocated load addresses, including the public startup, read, and write entry points. The write transport checks add 16 scenarios at each address. They exercise the public sector-write entry point with simulated Slot-1 FIFO stalls, NAND-ready polling, and both erased and previously mapped blocks. They compare Slot-1 traffic and verify the requested sectors reach the FIFO and NAND program commands complete. To run these cases alone, use `python3 scripts/check_c_behavior.py --write-transport-only`.
+The checks compare function results, driver state, buffer writes, and Slot-1 traffic with scripted NAND I/O. They cover 416 scenarios each at the original and relocated load addresses, including the public startup, read, and write entry points. The write transport checks add 32 scenarios at each address. They exercise the public sector-write entry point with simulated Slot-1 FIFO stalls, NAND-ready polling, and both erased and previously mapped blocks. They compare Slot-1 traffic and verify the requested sectors reach the FIFO and NAND program commands complete. To run these cases alone, use `python3 scripts/check_c_behavior.py --write-transport-only`.
 
 Apache Thunder tested the C build on a physical N-Card using GodMode9i. It mounted the card, deleted the benchmark's pad file, and copied a file between folders successfully. The benchmark reported about 4.2 MB/s for sequential and random 2 MiB reads. Its write test stalled with both the C build and the stock driver. [Hardware test notes](compiled-from-c/README.md#hardware-test)
 
@@ -63,7 +65,8 @@ The reconstructed driver has no project-wide license file in this repository. Th
 | `source/nand` | ECC correction, spare-area operations, and page selection |
 | `source/ftl` | Geometry, logical-to-physical mapping, block allocation, state, and sector I/O |
 | `source/system` | Original strings and position-independent global offset table |
-| `linker` | Original DLDI address layout and source section order |
+| `r20` | Historical SDK setup and reference-matching linker layout |
+| `blocksds` | Modern driver build, register aliases, and linker layout |
 
 ## Binary and protocol evidence
 

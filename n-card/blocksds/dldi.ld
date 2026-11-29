@@ -1,0 +1,37 @@
+OUTPUT_ARCH(arm)
+ENTRY(nrio_header)
+
+MEMORY {
+    dldi (rwx) : ORIGIN = 0xbf800000, LENGTH = 32K
+}
+PHDRS {
+    driver PT_LOAD FLAGS(7);
+}
+SECTIONS {
+    .header : { KEEP(*(.nrio.header)) } >dldi :driver
+    .text : {
+        *(SORT_BY_NAME(.nrio.[0-9]*))
+        *(.text .text.* .stub)
+        __glue_start = .;
+        *(.glue_7 .glue_7t)
+    } >dldi :driver
+    .rodata : { *(.nrio.strings .rodata .rodata.*) } >dldi :driver
+    .got : {
+        __got_start = .;
+        *(.got.plt .got .got.*)
+        __got_end = .;
+    } >dldi :driver
+    .data : {
+        *(.data .data.*)
+        . = ALIGN(4);
+    } >dldi :driver
+    .bss (NOLOAD) : {
+        __bss_start = .;
+        *(SORT_BY_NAME(.nrio_bss.*))
+        *(.bss .bss.* COMMON)
+        . = ALIGN(4);
+        __bss_end = .;
+    } >dldi :driver
+    /DISCARD/ : { *(.nrio.got .ARM.exidx* .ARM.extab* .note.GNU-stack .comment) }
+}
+ASSERT(SIZEOF(.header) == 0x80, "Expected a 128-byte DLDI header")

@@ -2,7 +2,7 @@
 .SUFFIXES:
 .DELETE_ON_ERROR:
 
-R20_RULES := ../toolchain/r20.mk
+R20_RULES := ../r20/toolchain.mk
 include $(R20_RULES)
 
 BUILD := build

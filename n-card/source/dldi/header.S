@@ -5,7 +5,11 @@ nrio_header:
     .asciz " Chishm"
     .byte 1                  @ DLDI version
     .byte 15                 @ Reserved size is 32 KiB
+    .ifdef NRIO_USE_NATIVE_GOT
+    .byte 0x09               @ Relocate all pointers, including compiler veneers
+    .else
     .byte 0x0e               @ Relocate glue and GOT, then clear BSS
+    .endif
     .byte 0                  @ Application allocation is filled by the patcher
 
 .ifdef NRIO_EXPERIMENTAL
@@ -18,7 +22,11 @@ nrio_header:
     .word __bss_start
     .word __glue_start
     .word __glue_start
+    .ifdef NRIO_USE_NATIVE_GOT
+    .word __got_start
+    .else
     .word nrio_got
+    .endif
     .word __got_end
     .word __bss_start
     .word __bss_end
