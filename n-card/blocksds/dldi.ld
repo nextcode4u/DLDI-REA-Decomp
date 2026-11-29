@@ -35,3 +35,4 @@ SECTIONS {
     /DISCARD/ : { *(.ARM.exidx* .ARM.extab* .note.GNU-stack .comment) }
 }
 ASSERT(SIZEOF(.header) == 0x80, "Expected a 128-byte DLDI header")
+ASSERT(SIZEOF(.got) == 0, "Unexpected GOT. NRIO must not need DLDI pointer scanning")

@@ -5,7 +5,7 @@ nrio_header:
     .asciz " Chishm"
     .byte 1                  @ DLDI version
     .byte 14                 @ Reserved size is 16 KiB
-    .byte 0x09               @ Relocate all pointers, including compiler veneers
+    .byte 0x08               @ Clear BSS only. Code and data references are relative.
     .byte 0                  @ Application allocation is filled by the patcher
 
     .asciz "NAND FLASH CARD LIBFATNRIO"

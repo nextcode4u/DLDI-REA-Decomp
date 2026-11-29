@@ -1,0 +1,48 @@
+"""Check that no scanner-based relocation is needed by the BlocksDS build."""
+
+import os
+from pathlib import Path
+import re
+import struct
+import subprocess
+import sys
+
+
+def check(elf):
+    image = elf.with_suffix(".dldi").read_bytes()
+    base, data_end, *_, bss, bss_end = struct.unpack_from("<8I", image, 0x40)
+    assert image[13:15] == bytes((14, 0x08)), "Expected 16 KiB and FIX_BSS only"
+    assert data_end == bss == base + len(image)
+    assert bss <= bss_end <= base + 0x4000
+
+    # Keep only the relocation types that remain valid when the image moves.
+    relative = {"R_ARM_REL32", "R_ARM_THM_CALL", "R_ARM_JUMP24", "R_ARM_V4BX",
+                "R_ARM_CALL", "R_ARM_THM_JUMP24", "R_ARM_PREL31"}
+    output = subprocess.check_output([os.getenv("READELF", "readelf"), "-rW", elf],
+                                     text=True)
+    header_words = []
+    section = ""
+    for line in output.splitlines():
+        match = re.match(r"Relocation section '\.rel(\.[^']+)'", line)
+        if match:
+            section = match[1]
+        elif section in {".header", ".text", ".rodata", ".data", ".got"}:
+            fields = line.split()
+            if len(fields) < 3 or not fields[2].startswith("R_ARM_"):
+                continue
+            if section == ".header":
+                assert fields[2] == "R_ARM_ABS32", line
+                header_words.append(int(fields[0], 16) - base)
+            else:
+                assert fields[2] in relative, line
+    assert sorted(header_words) == [*range(0x40, 0x60, 4), *range(0x68, 0x80, 4)]
+
+    # Linker-generated veneers may contain literals without ELF relocations.
+    for pos in range(0x80, len(image), 4):
+        pointer, = struct.unpack_from("<I", image, pos)
+        assert not base <= pointer < base + 0x4000, f"Absolute-looking word at {pos:#x}"
+    print(f"Position-independent driver verified, {bss_end-base} of 16384 bytes used")
+
+
+if __name__ == "__main__":
+    check(Path(sys.argv[1]))

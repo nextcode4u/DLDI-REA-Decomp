@@ -26,7 +26,7 @@ ARCH_FLAGS := -mcpu=arm7tdmi -mthumb -mthumb-interwork
 DRIVER_CPPFLAGS := -DARM9 -isystem "$(LIBNDS)"
 DRIVER_CFLAGS   := $(ARCH_FLAGS) -std=gnu99 -Os -Wall -ffreestanding -fPIC \
                    -ffunction-sections -fdata-sections
-DRIVER_LDFLAGS  := $(ARCH_FLAGS) -nostdlib -Wl,-T,dldi.ld,--gc-sections,-Map,$(BUILD)/nrio.map \
+DRIVER_LDFLAGS  := $(ARCH_FLAGS) -nostdlib -Wl,-T,dldi.ld,--gc-sections,--emit-relocs,-Map,$(BUILD)/nrio.map \
                    -Os -flto
 
 # LTO keeps the FTL small enough for the 16 KiB slot. Compile the bus
@@ -86,6 +86,7 @@ $(FORMAT_LIB): $(FORMAT_SRC) $(FORMAT_HDR) Makefile
 	$(Q)$(HOST_CC) -std=c11 -O2 -shared -fPIC -Wall -Wextra -Werror $(FORMAT_SRC) -o "$@"
 
 test: $(DLDI) $(FORMAT_LIB)
+	$(PYTHON) ../unified/test_dldi_pic.py "$(ELF)"
 	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) ../unified/test_format_roundtrip.py "$(ELF)" "$(FORMAT_LIB)"
 	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) ../unified/test_bus_wait.py "$(ELF)" "$(FORMAT_LIB)"
 else

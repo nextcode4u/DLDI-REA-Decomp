@@ -15,25 +15,24 @@ if your SDK lives elsewhere. `ARM_NONE_EABI_PATH` can point directly at the
 compiler's bin directory. Use `make V=1` for the full build commands or
 `make clean` to remove generated files.
 
-The driver routines are C. Assembly supplies the DLDI header and diagnostic
-strings only. The driver uses modern libnds Slot-1 register names directly.
-It does not build or link any r20 sources.
+The driver uses modern libnds Slot-1 register names directly. The driver
+routines are C. Assembly supplies the DLDI header, legacy diagnostic strings,
+and the ARM divide-by-zero return stub. No r20 sources are linked.
 
-The driver fits a 16 KiB DLDI reservation, including its BSS workspace.
-It still supports reads and writes. The linker enforces the slot size.
-`FIX_ALL` relocates compiler-generated pointers outside the GOT as well.
-The BSS workspace is cleared when patched and is not part of the output file.
-The modern build includes the write-cursor fix Apache Thunder verified in
-his devkitARM port.
+The writable driver fits a 16 KiB DLDI reservation, including its BSS workspace.
+The driver code and its internal references are position-independent. Patchers
+only relocate the header and clear BSS. They do not scan for pointers using
+`FIX_ALL`, `FIX_GOT`, or `FIX_GLUE`.
 
-For desktop patching, use `dlditool build/nrio.dldi app.nds` with an app
-that reserves at least 16 KiB. The tested dlditool warns about an undersized
-slot but may still patch it.
-The `dldipatch` shipped with the tested BlocksDS v1.25.0 installation
-reported success but left internal pointers at their old addresses.
-`dlditool` relocated the pointers and cleared the BSS in the same test.
-This finding is about the desktop patcher, not the BlocksDS compiler or
-its on-console loader.
+Patch a fresh application with a slot of at least 16 KiB. For example,
+`dldipatch patch build/nrio.dldi app.nds` or
+`dlditool build/nrio.dldi app.nds`. The tested dlditool can warn about an
+undersized slot and still patch it, so check the application's slot size.
+
+The original 16 KiB driver used `FIX_ALL`. With stock pre-Calico hbmenu v0.9.0,
+the tested dldipatch left internal pointers unpatched. The current driver
+starts and reads the FAT boot sector in emulation with either patcher. This
+does not confirm the cause of the reported hang on hardware.
 
 If you have the full repository checkout, run `make test` from this folder.
 The tests need a host C compiler, Python with Unicorn, mtools, and `readelf`.
