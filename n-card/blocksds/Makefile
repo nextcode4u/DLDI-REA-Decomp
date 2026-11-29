@@ -79,26 +79,26 @@ clean:
 
 # Host tests use fixtures from the full checkout. The standalone build
 # above has no dependency on them.
-ifneq ($(wildcard ../unified/test_bus_wait.py),)
+ifneq ($(wildcard ../r20/unified/test_bus_wait.py),)
 HOST_CC ?= cc
 PYTHON  ?= python3
 
 FORMAT_LIB := $(BUILD)/format-host.so
-FORMAT_SRC := ../udisk/format-native.c ../udisk/runtime.c ../udisk/payload.c ../nrioTool/sector-zero.c
-FORMAT_HDR := $(wildcard ../udisk/*.h) ../nrioTool/sector-zero.h
+FORMAT_SRC := ../research/udisk/format-native.c ../research/udisk/runtime.c ../research/udisk/payload.c ../recovery/nrioTool/sector-zero.c
+FORMAT_HDR := ../r20/source/card/nand_ecc.h $(wildcard ../research/udisk/*.h) ../recovery/nrioTool/sector-zero.h
 
 $(FORMAT_LIB): $(FORMAT_SRC) $(FORMAT_HDR) Makefile
 	@mkdir -p "$(@D)"
 	@echo "  HOSTCC  $@"
-	$(Q)$(HOST_CC) -std=c11 -O2 -shared -fPIC -Wall -Wextra -Werror $(FORMAT_SRC) -o "$@"
+	$(Q)$(HOST_CC) -I../r20/source/card -std=c11 -O2 -shared -fPIC -Wall -Wextra -Werror $(FORMAT_SRC) -o "$@"
 
 test: $(DLDI) $(FORMAT_LIB)
-	$(PYTHON) ../unified/test_dldi_pic.py "$(ELF)"
-	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) ../unified/test_dldi_stack.py "$(ELF)" "$(FORMAT_LIB)"
-	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) ../unified/test_format_roundtrip.py "$(ELF)" "$(FORMAT_LIB)"
-	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) ../unified/test_bus_wait.py "$(ELF)" "$(FORMAT_LIB)"
+	$(PYTHON) ../r20/unified/test_dldi_pic.py "$(ELF)"
+	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) ../r20/unified/test_dldi_stack.py "$(ELF)" "$(FORMAT_LIB)"
+	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) ../r20/unified/test_format_roundtrip.py "$(ELF)" "$(FORMAT_LIB)"
+	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) ../r20/unified/test_bus_wait.py "$(ELF)" "$(FORMAT_LIB)"
 ifeq ($(TRACE),1)
-	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) ../unified/test_bench_trace.py "$(ELF)" "$(FORMAT_LIB)"
+	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) ../r20/unified/test_bench_trace.py "$(ELF)" "$(FORMAT_LIB)"
 endif
 else
 test:

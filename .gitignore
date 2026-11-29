@@ -1,6 +1,11 @@
+# Python bytecode from the analysis tools and tests.
+__pycache__/
+*.py[cod]
+
+# Driver and toolkit build outputs.
 /n-card/build/
-/n-card/raw-nand/build/
-/n-card/udisk/build/
+/n-card/recovery/raw-nand/build/
+/n-card/research/udisk/build/
 /n-card/r20/build/
 /n-card/blocksds/build/
 /n-card/blocksds/build-trace/

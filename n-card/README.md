@@ -1,8 +1,17 @@
 # NRIO DLDI reconstruction
 
-[Main ROM C reconstruction and stock XMenu launch research](main-rom/) covers the first-stage loader, ARM7 handoff, physical file map, and save-selector commands. It is a host-buildable model, not a replacement boot ROM.
+## Start here
 
-[DSFlash2 0.3Z host and writer reconstruction](dsflash2/) covers the old Windows client's image preparation, Burn transfer sequence, and selected 8051 routines. It is separate from the later N-Card USB tools. The [safe-mode USB comparison](safe-mode-usb/) tracks the matching Windows NAND writer and explains where the save bytes and boot spare records come from.
+| What you want to do | Where to go |
+| --- | --- |
+| Build a modern filesystem driver for homebrew | [BlocksDS](blocksds/) |
+| Build or verify the original-style driver | [devkitARM r20](r20/) and the [reference binary](r20/reference/nrio.dldi) |
+| Review the original all-C build and byte differences | [Compiled-from-C artifact and notes](r20/compiled-from-c/) |
+| Diagnose or recover physical NAND | [Raw NAND recovery toolkit](recovery/raw-nand/) |
+| Find the on-console utility or rebuild this integration snapshot | [nrioTool](https://github.com/ApacheThunder/nrioTool) or the [snapshot in this repo](recovery/nrioTool/) |
+| Trace the boot ROM, uDisk, or the old USB writers | [Firmware and USB research](#firmware-and-usb-research) |
+
+## Driver reconstruction
 
 The default build compiles all 60 N-Card driver routines from C, covering the DLDI interface, Slot-1 command transport, NAND access with ECC, and flash translation layer. The optional matching build reproduces all 19,724 bytes of XuluMenu's `nrio.dldi` using 52 C routines and eight assembly routines. Both builds use an assembly DLDI header and data tables, together with startup and division code from the historical devkitARM toolchain. [Pinned XuluMenu reference](https://github.com/ApacheThunder/XuluMenu/blob/7ceabcbc9331f84a8c4fcde38b6f60193405ee8a/nrio.dldi)
 
@@ -11,14 +20,14 @@ The default build compiles all 60 N-Card driver routines from C, covering the DL
 - [BlocksDS](blocksds/) builds the modern read/write C driver with current libnds headers and the Wonderful toolchain. It does not use r20 or aim for a byte match.
 - [devkitARM r20](r20/) keeps the historical GCC 4.1.1 builds, including the exact reference match. Existing commands run from `n-card/` still work and keep their original `build/` output paths.
 
-The BlocksDS folder is self-contained, including its own ported C source. The historical r20 build continues to use `n-card/source/`. They have separate linker scripts and build directories.
+The BlocksDS folder is self-contained, including its own ported C source. The historical r20 build uses `n-card/r20/source/`. They have separate linker scripts and build directories.
 
 ```sh
 make -C blocksds
 make -C r20 DEVKITPRO=/path/to/r20-sdk
 ```
 
-nrioTool uses the [unified C driver](unified/README.md) for read-only diagnostics and writable filesystem access. The [earlier experimental read-only build](experimental/README.md) is still available for comparison. Neither changes the historical matching build.
+nrioTool uses the [unified C driver](r20/unified/README.md) for read-only diagnostics and writable filesystem access. The [earlier experimental read-only build](r20/experimental/README.md) is still available for comparison. Neither changes the historical matching build.
 
 ## Byte-matching build
 
@@ -39,36 +48,46 @@ Byte matching from C remains for the two ECC transfers, page operation dispatch,
 After building both configurations, run the ARM926 differential checks with Python and Unicorn 2.1.4 installed.
 
 ```sh
-python3 scripts/check_c_behavior.py
+python3 r20/scripts/check_c_behavior.py
 ```
 
-The checks compare function results, driver state, buffer writes, and Slot-1 traffic with scripted NAND I/O. They cover 416 scenarios each at the original and relocated load addresses, including the public startup, read, and write entry points. The write transport checks add 32 scenarios at each address. They exercise the public sector-write entry point with simulated Slot-1 FIFO stalls, NAND-ready polling, and both erased and previously mapped blocks. They compare Slot-1 traffic and verify the requested sectors reach the FIFO and NAND program commands complete. To run these cases alone, use `python3 scripts/check_c_behavior.py --write-transport-only`.
+The checks compare function results, driver state, buffer writes, and Slot-1 traffic with scripted NAND I/O. They cover 416 scenarios each at the original and relocated load addresses, including the public startup, read, and write entry points. The write transport checks add 32 scenarios at each address. They exercise the public sector-write entry point with simulated Slot-1 FIFO stalls, NAND-ready polling, and both erased and previously mapped blocks. They compare Slot-1 traffic and verify the requested sectors reach the FIFO and NAND program commands complete. To run these cases alone, use `python3 r20/scripts/check_c_behavior.py --write-transport-only`.
 
-Apache Thunder tested the C build on a physical N-Card using GodMode9i. It mounted the card, deleted the benchmark's pad file, and copied a file between folders successfully. The benchmark reported about 4.2 MB/s for sequential and random 2 MiB reads. At the time, writes appeared to stall with both the C build and the stock driver. [Original hardware test notes](compiled-from-c/README.md#hardware-test)
+Apache Thunder tested the C build on a physical N-Card using GodMode9i. It mounted the card, deleted the benchmark's pad file, and copied a file between folders successfully. The benchmark reported about 4.2 MB/s for sequential and random 2 MiB reads. At the time, writes appeared to stall with both the C build and the stock driver. [Original hardware test notes](r20/compiled-from-c/README.md#hardware-test)
 
 Later tests showed the modern BlocksDS driver completing sequential writes with the benchmark’s C buffer set to 4096. The 1 KiB result rose from about 17 KB/s to 1.1 MB/s after changing that setting. The comparison runs did not establish which exact driver build produced every result. [BlocksDS benchmark results](blocksds/bench/README.md#hardware-results)
 
 ## Physical NAND recovery
 
-The [raw NAND recovery toolkit](raw-nand/) uses one DS app with directly linked recovery code to access physical NAND from sector 0. See the [recovery instructions](raw-nand/#recovery-instructions) and [Apache Thunder’s hardware findings](raw-nand/#hardware-results).
+The [raw NAND recovery toolkit](recovery/raw-nand/) uses one DS app with directly linked recovery code to access physical NAND from sector 0. See the [recovery instructions](recovery/raw-nand/#recovery-instructions) and [Apache Thunder’s hardware findings](recovery/raw-nand/#hardware-results).
 
 ## Upstream integration
 
-For standard filesystem reads and writes, start with the [filesystem DLDI callbacks](source/dldi/) and the [flash translation layer](source/ftl/). These sources use the driver's existing NAND page programming and mapping path. The raw toolkit's erase-block restore code is specific to its physical NAND recovery modes. The historical build uses devkitARM r20 to reproduce the original binary. Its assembly normalization step preserves the original global offset table layout.
+For standard filesystem reads and writes, start with the [filesystem DLDI callbacks](r20/source/dldi/) and the [flash translation layer](r20/source/ftl/). These sources use the driver's existing NAND page programming and mapping path. The raw toolkit's erase-block restore code is specific to its physical NAND recovery modes. The historical build uses devkitARM r20 to reproduce the original binary. Its assembly normalization step preserves the original global offset table layout.
 
-The reconstructed driver has no project-wide license file in this repository. The [third-party notices](raw-nand/compiled/licenses/) identify components distributed with the recovery app. Confirm the reconstructed sources' license and provenance with the project maintainers before upstream integration.
+The reconstructed driver has no project-wide license file in this repository. The [third-party notices](recovery/raw-nand/compiled/licenses/) identify components distributed with the recovery app. Confirm the reconstructed sources' license and provenance with the project maintainers before upstream integration.
 
 ## Source tree
 
 | Directory | Contents |
 | --- | --- |
-| `source/dldi` | DLDI header and six public entry points |
-| `source/card` | Slot-1 command framing in C, plus bulk NAND data transfers and ECC generation |
-| `source/nand` | ECC correction, spare-area operations, and page selection |
-| `source/ftl` | Geometry, logical-to-physical mapping, block allocation, state, and sector I/O |
-| `source/system` | Original strings and position-independent global offset table |
+| `r20/source/dldi` | DLDI header and six public entry points |
+| `r20/source/card` | Slot-1 command framing in C, plus bulk NAND data transfers and ECC generation |
+| `r20/source/nand` | ECC correction, spare-area operations, and page selection |
+| `r20/source/ftl` | Geometry, logical-to-physical mapping, block allocation, state, and sector I/O |
+| `r20/source/system` | Original strings and position-independent global offset table |
 | `r20` | Historical SDK setup and reference-matching linker layout |
 | `blocksds` | Standalone modern driver source, build, and linker layout |
+| [`recovery`](recovery/) | Physical NAND tools, nrioTool snapshot, and recovery regressions |
+| [`research`](research/) | Boot ROM, uDisk, and USB writer reconstructions |
+
+## Firmware and USB research
+
+[Main ROM C reconstruction and stock XMenu launch research](research/main-rom/) covers the first-stage loader, ARM7 handoff, physical file map, and save-selector commands. It is a host-buildable model, not a replacement boot ROM.
+
+[DSFlash2 0.3Z host and writer reconstruction](research/dsflash2/) covers the old Windows client's image preparation, Burn transfer sequence, and selected 8051 routines. It is separate from the later N-Card USB tools. The [safe-mode USB comparison](research/safe-mode-usb/) tracks the matching Windows NAND writer and explains where the save bytes and boot spare records come from.
+
+The [uDisk notes and tools](research/udisk/) cover the stock updater, installed runtime, and filesystem formatting.
 
 ## Binary and protocol evidence
 
@@ -85,7 +104,7 @@ Build the matching configuration for the original routine addresses. Run from th
 ```sh
 mkdir -p build/ghidra
 "$GHIDRA_INSTALL_DIR/support/analyzeHeadless" "$PWD/build/ghidra" nrio \
-  -import "$PWD/build/matching/nrio.elf" -scriptPath "$PWD/scripts/ghidra" -preScript MarkCardIo.java
+  -import "$PWD/build/matching/nrio.elf" -scriptPath "$PWD/r20/scripts/ghidra" -preScript MarkCardIo.java
 REA_GHIDRA_PROJECT_PATH="$PWD/build/ghidra/nrio.gpr" \
   rea decompile-all "$PWD/build/matching/nrio.elf" --provider ghidra \
   --address-start 0xbf800080 --address-end 0xbf804bab --output "$PWD/build/rea"

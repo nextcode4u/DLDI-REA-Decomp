@@ -2,13 +2,12 @@
 .SUFFIXES:
 .DELETE_ON_ERROR:
 
-NRIO_ROOT ?= ..
-R20_DIR := $(NRIO_ROOT)/r20
-SRC_ROOT := $(NRIO_ROOT)/source
+R20_DIR := $(patsubst %/,%,$(dir $(lastword $(MAKEFILE_LIST))))
+SRC_ROOT := $(R20_DIR)/source
 R20_MAKE := $(R20_DIR)/Makefile
 R20_RULES := $(R20_DIR)/toolchain.mk
 R20_LINKER := $(R20_DIR)/dldi.ld
-GOT_FIX := $(NRIO_ROOT)/scripts/fix-got.sed
+GOT_FIX := $(R20_DIR)/scripts/fix-got.sed
 include $(R20_RULES)
 
 ARCH := -march=armv4t -marm -mthumb-interwork -mtune=arm7tdmi
@@ -86,7 +85,7 @@ $(BUILD)/nrio.elf: $(OBJECTS) $(R20_LINKER) $(R20_MAKE) $(R20_RULES)
 $(BUILD)/nrio.dldi: $(BUILD)/nrio.elf
 	"$(OBJCOPY)" -O binary "$<" "$@"
 
-REFERENCE ?= $(NRIO_ROOT)/reference/nrio.dldi
+REFERENCE ?= $(R20_DIR)/reference/nrio.dldi
 verify: $(BUILD)/nrio.dldi
 	cmp "$(REFERENCE)" "$<"
 	sha256sum "$<"

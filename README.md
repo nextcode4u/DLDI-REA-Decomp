@@ -1,10 +1,13 @@
 # DLDI REA Decomp
 
-Matching decompilation projects for Nintendo DS DLDI drivers. Each driver has its own directory.
+Nintendo DS DLDI driver reconstructions and related hardware research. Each driver has its own directory.
 
-- [N-Card NRIO](n-card/) builds all 60 driver routines from C by default. The [r20 matching build](n-card/r20/) reproduces XuluMenu's `nrio.dldi` byte for byte. The [BlocksDS build](n-card/blocksds/) provides a standalone modern read/write port. Byte-for-byte matching of the C build is in progress. [NAND recovery instructions and hardware findings](n-card/raw-nand/)
+## N-Card NRIO
 
-- [nrioTool](n-card/nrioTool/) provides on-console N-Card diagnostics, backups, recovery, native format and menu setup, file management, and SRL dumps. The build also supports USB drive mode on a DS or DS Lite with a Slot-2 N-Card writer. [Download nrioTool.nds](n-card/nrioTool/nrioTool.nds?raw=1)
+- [Build the modern read/write driver](n-card/blocksds/) with BlocksDS. This is the standalone 16 KiB driver for homebrew.
+- [Reproduce the original driver](n-card/r20/) with devkitARM r20. The matching build reproduces XuluMenu’s reference binary byte for byte. The all-C reconstruction is also available and does not yet match byte for byte.
+- [Diagnose or recover a cart](n-card/recovery/raw-nand/) with the physical NAND toolkit and recovery guides. For the on-console utility, see [Apache Thunder’s nrioTool](https://github.com/ApacheThunder/nrioTool). This repository also keeps a [historical integration snapshot](n-card/recovery/nrioTool/).
+- [Browse all N-Card builds and research](n-card/), including uDisk, the boot ROM, and the old USB writers.
 
 ## Contributors
 
