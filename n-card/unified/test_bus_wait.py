@@ -19,39 +19,58 @@ def test(elf, library):
     u = arm.cpu
     transfer = 0
     words = 0
-    cut_read = cut_write = nand_busy = False
+    cut_read = nand_busy = False
+    write_words = 128
+    spare_stop = 0
+    spare_frames = 0
+    ready_delay = 0
+    ready_wait = 0
+    nand_wait = 0
     stuck = True
     commands = []
     stream = []
     io_regs = bytearray(0x1000)
 
     def io_write(uc, offset, size, value, state):
-        nonlocal transfer, words
+        nonlocal transfer, words, spare_frames, ready_wait
         if offset != CTRL - 0x04000000:
             io_regs[offset:offset+size] = value.to_bytes(size, "little")
             return
         transfer = value
         start = CMD - 0x04000000
-        commands.append(bytes(io_regs[start:start+8]))
+        frame = bytes(io_regs[start:start+8])
+        commands.append(frame)
+        ready_wait = ready_delay if transfer == 0xe1000008 else 0
         if transfer == 0xa1000000:
             words = 5 if cut_read else 128
         elif transfer == 0xe1000008:
-            words = 5 if cut_write else 128
+            words = write_words
+        elif frame.startswith(b"\xd1\x44"):
+            spare_frames += 1
+            words = int(spare_frames != spare_stop)
         else:
             words = 1
 
     def io_read(uc, offset, size, state):
+        nonlocal ready_wait
         if offset == CTRL - 0x04000000:
+            if ready_wait:
+                ready_wait -= 1
+                return BUSY
             return BUSY if stuck else (BUSY | READY) if words else 0
         return int.from_bytes(io_regs[offset:offset+size], "little")
 
     def data_read(uc, offset, size, state):
-        nonlocal words
+        nonlocal words, nand_wait
         assert offset == DATA - 0x04100000 and size == 4 and words > 0
         words -= 1
         if transfer == 0xa1000000:
             return 0x12345678
-        return 0 if nand_busy and commands[-1][0] == 0xc2 else 0x80808080
+        if commands[-1][0] == 0xc2 and (nand_busy or nand_wait):
+            if nand_wait:
+                nand_wait -= 1
+            return 0
+        return 0x80808080
 
     def data_write(uc, offset, size, value, state):
         nonlocal words
@@ -81,7 +100,7 @@ def test(elf, library):
     # Test the real write FIFO, leaving the simulated high-level allocator in
     # place. A short transfer must never get a NAND program-confirm command.
     u.hook_del(arm.hooks["nrio_write_nand_sector_with_ecc"])
-    cut_write = True
+    write_words = 5
     commands.clear()
     u.mem_write(BUFFER, b"\x42"*512)
     assert not arm.call("nrio_write_sectors", 0, 1, BUFFER)
@@ -90,7 +109,7 @@ def test(elf, library):
     assert not any(op == "program" for op, page in arm.mutations)
 
     assert arm.call("nrio_startup")
-    cut_write = False
+    write_words = 128
     stream.clear()
     u.hook_del(arm.hooks["nrio_write_nand_sector_raw"])
     payload = bytes(i & 255 for i in range(512))
@@ -99,6 +118,41 @@ def test(elf, library):
     arm.call("nrio_write_nand_sector_raw", BUFFER, 0)
     assert not arm.word("nrio_bus_fault")
     assert b"".join(struct.pack("<I", w) for w in stream) == payload[1:] + b"\xff"
+
+    # The good path must tolerate a delayed first FIFO word and stream the
+    # exact sector bytes plus ECC. The FIFO gets the first byte in the
+    # command, the rest in data words, and one final padding byte.
+    ecc = BUFFER + 520
+    payload = bytes((i * 29 + (i >> 3)) & 255 for i in range(512))
+    u.mem_write(BUFFER, payload + b"\xff" * 8)
+    ready_delay = 7
+    commands.clear()
+    stream.clear()
+    arm.call("nrio_write_nand_sector_with_ecc", BUFFER, 0, ecc)
+    assert not arm.word("nrio_bus_fault")
+    assert [cmd[7] for cmd in commands if cmd[0] == 0xd3] == [payload[0]]
+    assert b"".join(struct.pack("<I", word) for word in stream) == payload[1:] + b"\xff"
+    assert bytes(u.mem_read(ecc, 3)) == arm.ecc(payload)
+    ready_delay = 0
+
+    # Aborting at the first or last word is still a short transfer and must
+    # prevent a later attempt to issue program-confirm for that page.
+    u.hook_del(arm.hooks.pop("nrio_finish_nand_write"))
+    for count in (0, 127):
+        assert arm.call("nrio_startup")
+        arm.call("nrio_set_nand_address", base)
+        commands.clear()
+        stream.clear()
+        write_words = count
+        arm.call("nrio_write_nand_sector_with_ecc", BUFFER, 0, ecc)
+        assert arm.word("nrio_bus_fault") and len(stream) == count
+        before = len(commands)
+        arm.call("nrio_finish_nand_write", BUFFER)
+        assert len(commands) == before
+        assert not any(cmd.startswith(b"\xd1\x61\x10") for cmd in commands)
+    write_words = 128
+    assert arm.call("nrio_startup")
+    arm.call("nrio_set_nand_address", base)
 
     # Exercise the real page-finalize path. The round-trip harness mocks
     # it, so it would miss a compiler clobbering the spare cursor in LR.
@@ -110,6 +164,7 @@ def test(elf, library):
         if fn in arm.hooks:
             u.hook_del(arm.hooks[fn])
         commands.clear()
+        nand_wait = 3
         arm.call(fn, BUFFER, limit=1000000)
         written = b"".join(cmd[2:6] for cmd in commands if cmd.startswith(b"\xd1\x44"))
         assert written == spare, (fn, len(written))
@@ -118,13 +173,26 @@ def test(elf, library):
         assert sum(cmd.startswith(b"\xd1\x44") for cmd in commands[:confirms[0]]) == 16
         assert not arm.word("nrio_bus_fault")
 
+    # Losing the last spare reply must suppress program-confirm entirely.
+    commands.clear()
+    spare_frames = 0
+    spare_stop = 16
+    arm.call("nrio_finish_nand_write", BUFFER)
+    assert spare_frames == 16 and arm.word("nrio_bus_fault")
+    assert not any(cmd.startswith(b"\xd1\x61\x10") for cmd in commands)
+    spare_stop = 0
+    assert arm.call("nrio_startup")
+
     nand_busy = True
     commands.clear()
     arm.call("nrio_wait_nand")
     assert arm.word("nrio_bus_fault")
     assert len(commands) == 8192
-    print("Slot-1 fault checks passed: stuck busy, short FIFO, no partial commit, spare stream, and startup retry.")
+    print("Slot-1 fault checks passed: stuck busy, short FIFO, ECC and spare streams, no partial commit, and startup retry.")
 
 
 if __name__ == "__main__":
-    test(Path(sys.argv[1]), c.CDLL(str(Path(sys.argv[2]).resolve())))
+    library = c.CDLL(str(Path(sys.argv[2]).resolve()))
+    library.udisk_payload_ecc.argtypes = [c.c_char_p, c.c_void_p]
+    library.udisk_payload_ecc.restype = None
+    test(Path(sys.argv[1]), library)

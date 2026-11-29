@@ -321,9 +321,33 @@ def roundtrip(elf, lib, pages, full):
             output.write(back)
         subprocess.run(["mcopy", "-i", image, "::ROUNDTRP.BIN", dst], check=True)
         assert dst.read_bytes() == data
+
+        # Replay unlink's FAT/directory changes through the real driver,
+        # then power-cycle the simulated device and inspect the result.
+        subprocess.run(["mdel", "-i", image, "::ROUNDTRP.BIN"], check=True)
+        with image.open("rb") as disk:
+            deleted = disk.read(len(back))
+        delete_sectors = [i for i in range(upper)
+                          if deleted[i*SECTOR:(i+1)*SECTOR] != back[i*SECTOR:(i+1)*SECTOR]]
+        assert delete_sectors
+        for lba in delete_sectors:
+            fresh.write(lba, deleted[lba*SECTOR:(lba+1)*SECTOR], alignment=lba % 4)
+        assert fresh.call("nrio_shutdown")
+        remounted = Driver(elf, nand, lib, nand_id, base, pages)
+        assert remounted.call("nrio_startup")
+        with image.open("r+b") as output:
+            for lba in delete_sectors:
+                sector = remounted.read(lba, 1)
+                assert sector == deleted[lba*SECTOR:(lba+1)*SECTOR], lba
+                output.seek(lba*SECTOR)
+                output.write(sector)
+        listing = subprocess.run(["mdir", "-i", image, "::ROUNDTRP.BIN"],
+                                 capture_output=True, env={**os.environ, "LC_ALL": "C"})
+        assert listing.returncode != 0 and b"not found" in listing.stderr.lower(), listing
+        assert not remounted.mutations
         assert nand[0] == b"boot" + BLANK[4:]
     restored = ", sector 0 restored" if hasattr(lib, "nrio_sector0_restore") else ""
-    print(f"{'Full' if full else 'Quick'} Format, {pages} pages/block: file survived write and remount{restored}")
+    print(f"{'Full' if full else 'Quick'} Format, {pages} pages/block: file write and delete survived remounts{restored}")
 
 
 if __name__ == "__main__":
