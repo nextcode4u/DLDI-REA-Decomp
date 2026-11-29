@@ -6,7 +6,7 @@ Nintendo DS DLDI driver reconstructions and related hardware research. Each driv
 
 - [Build the modern read/write driver](n-card/blocksds/) with BlocksDS. This is the standalone 16 KiB driver for homebrew.
 - [Reproduce the original driver](n-card/r20/) with devkitARM r20. The matching build reproduces XuluMenu’s reference binary byte for byte. The all-C reconstruction is also available and does not yet match byte for byte.
-- [Diagnose or recover a cart](n-card/recovery/raw-nand/) with the physical NAND toolkit and recovery guides. For the on-console utility, see [Apache Thunder’s nrioTool](https://github.com/ApacheThunder/nrioTool). This repository also keeps a [historical integration snapshot](n-card/recovery/nrioTool/).
+- **Diagnose, back up, or repair an N-Card** with [Apache Thunder’s nrioTool](https://github.com/ApacheThunder/nrioTool). Use the [raw NAND toolkit](n-card/recovery/raw-nand/) for direct physical NAND access over USB. Our [deprecated nrioTool snapshot](n-card/recovery/nrioTool/) is kept for app-specific and driver regression tests.
 - [Browse all N-Card builds and research](n-card/), including uDisk, the boot ROM, and the old USB writers.
 
 ## Contributors

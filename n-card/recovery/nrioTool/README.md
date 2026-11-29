@@ -1,10 +1,10 @@
 # nrioTool DSi SD recovery integration
 
-This directory preserves the integration patch set and build from this repository. For the upstream tool and usage guides, see [ApacheThunder/nrioTool](https://github.com/ApacheThunder/nrioTool). The download and instructions below describe this snapshot.
+> **Deprecated.** Use [Apache Thunder’s nrioTool](https://github.com/ApacheThunder/nrioTool) for the app, downloads, and current usage instructions. This directory is not a maintained distribution. The patch set and app-specific tests are kept for regression testing, and the BlocksDS driver tests compile the archived sector-0 code from here. The instructions below describe the archived build.
 
 This integration adds recovery options to Apache Thunder's nrioTool utility menu and links the same NAND backend used by the USB recovery toolkit. It uses nrioTool's existing DSi SD mount. The integration is based on [nrioTool commit `4cf70ae`](https://github.com/ApacheThunder/nrioTool/tree/4cf70ae13f908e2391cd608f833699d711a7d92a).
 
-[Download the compiled nrioTool with native format, file browser, and USB mount](nrioTool.nds?raw=1).
+[Archived test build](nrioTool.nds?raw=1), for reproducing tests against this snapshot.
 
 ## Dump SRLs
 

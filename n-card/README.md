@@ -7,9 +7,11 @@
 | Build a modern filesystem driver for homebrew | [BlocksDS](blocksds/) |
 | Build or verify the original-style driver | [devkitARM r20](r20/) and the [reference binary](r20/reference/nrio.dldi) |
 | Review the original all-C build and byte differences | [Compiled-from-C artifact and notes](r20/compiled-from-c/) |
-| Diagnose or recover physical NAND | [Raw NAND recovery toolkit](recovery/raw-nand/) |
-| Find the on-console utility or rebuild this integration snapshot | [nrioTool](https://github.com/ApacheThunder/nrioTool) or the [snapshot in this repo](recovery/nrioTool/) |
+| Diagnose, back up, or repair an N-Card | [Apache Thunder’s nrioTool](https://github.com/ApacheThunder/nrioTool) |
+| Access physical NAND directly over USB | [Raw NAND recovery toolkit](recovery/raw-nand/) |
 | Trace the boot ROM, uDisk, or the old USB writers | [Firmware and USB research](#firmware-and-usb-research) |
+
+The [nrioTool snapshot in this repo](recovery/nrioTool/) is deprecated. It is kept for app-specific tests, shared regression fixtures, and historical reference. Use Apache’s repo for downloads, documentation, and ongoing development.
 
 ## Driver reconstruction
 
@@ -78,7 +80,7 @@ The reconstructed driver has no project-wide license file in this repository. Th
 | `r20/source/system` | Original strings and position-independent global offset table |
 | `r20` | Historical SDK setup and reference-matching linker layout |
 | `blocksds` | Standalone modern driver source, build, and linker layout |
-| [`recovery`](recovery/) | Physical NAND tools, nrioTool snapshot, and recovery regressions |
+| [`recovery`](recovery/) | Physical NAND tools, recovery tests, and the deprecated nrioTool snapshot |
 | [`research`](research/) | Boot ROM, uDisk, and USB writer reconstructions |
 
 ## Firmware and USB research

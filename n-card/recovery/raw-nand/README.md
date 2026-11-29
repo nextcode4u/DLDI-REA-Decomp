@@ -25,7 +25,7 @@ On a DS or DS Lite with the Slot-2 USB writer, choose a mode with **Up/Down**, t
 
 The older single-mode binaries used in the hardware reports are available in the [archived revision](https://github.com/nextcode4u/DLDI-REA-Decomp/tree/0b09821d66c6e91f2a94383f055720258bcfd1fb/n-card/raw-nand/compiled).
 
-On a DSi with usable internal SD access, the [nrioTool integration](../nrioTool/) adds SD backup and install options for the safe-mode ROM and first banner page.
+For on-console recovery using a DSi’s internal SD card, use [Apache Thunder’s nrioTool](https://github.com/ApacheThunder/nrioTool). The [deprecated integration snapshot](../nrioTool/) is kept for historical and regression testing.
 
 ### Fully erased block 0 without a backup
 
