@@ -6,16 +6,16 @@ WONDERFUL_TOOLCHAIN ?= /opt/wonderful
 ARM_NONE_EABI_PATH ?= $(WONDERFUL_TOOLCHAIN)/toolchain/gcc-arm-none-eabi/bin/
 CC := $(ARM_NONE_EABI_PATH)arm-none-eabi-gcc
 OBJCOPY := $(ARM_NONE_EABI_PATH)arm-none-eabi-objcopy
-SRC := ../source
+SRC := source
 BUILD := build
 HOST_CC ?= cc
 PYTHON ?= python3
 
 ARCH := -mcpu=arm7tdmi -mthumb -mthumb-interwork
-CPPFLAGS += -DARM9 -DNRIO_BLOCKSDS -DNRIO_C_ONLY -DNRIO_EXPERIMENTAL -DNRIO_UNIFIED -DNRIO_USB_MOUNT
+CPPFLAGS += -DARM9
 CPPFLAGS += -isystem "$(BLOCKSDS)/libs/libnds/include"
 CFLAGS += $(ARCH) -std=gnu99 -Os -Wall -ffreestanding -fPIC -ffunction-sections -fdata-sections
-ASFLAGS += $(ARCH) -Wa,--defsym,NRIO_USE_NATIVE_GOT=1
+ASFLAGS += $(ARCH)
 LDFLAGS += $(ARCH) -nostdlib -Wl,-T,dldi.ld,--gc-sections,-Map,$(BUILD)/nrio.map
 
 DIRS := $(addprefix $(SRC)/,dldi card nand ftl system)
@@ -46,9 +46,16 @@ $(BUILD)/format-host.so: $(HOST_FORMAT) ../udisk/runtime.h ../udisk/format-nativ
 	@mkdir -p "$(@D)"
 	$(HOST_CC) -std=c11 -O2 -shared -fPIC -Wall -Wextra -Werror $(HOST_FORMAT) -o "$@"
 
+ifneq ($(wildcard ../unified/test_bus_wait.py),)
 test: $(BUILD)/nrio.dldi $(BUILD)/format-host.so
 	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) ../unified/test_format_roundtrip.py $(BUILD)/nrio.elf $(BUILD)/format-host.so
 	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) ../unified/test_bus_wait.py $(BUILD)/nrio.elf $(BUILD)/format-host.so
+
+else
+test:
+	@echo "Host tests require the full DLDI REA Decomp checkout." >&2
+	@exit 2
+endif
 
 clean:
 	$(RM) -r "$(BUILD)"

@@ -11,7 +11,7 @@ The default build compiles all 60 N-Card driver routines from C, covering the DL
 - [BlocksDS](blocksds/) builds the modern read/write C driver with current libnds headers and the Wonderful toolchain. It does not use r20 or aim for a byte match.
 - [devkitARM r20](r20/) keeps the historical GCC 4.1.1 builds, including the exact reference match. Existing commands run from `n-card/` still work and keep their original `build/` output paths.
 
-Both use the same `source/` tree. The BlocksDS and r20 builds have separate linker scripts and build directories.
+The BlocksDS folder is self-contained, including its own ported C source. The historical r20 build continues to use `n-card/source/`. They have separate linker scripts and build directories.
 
 ```sh
 make -C blocksds
@@ -66,7 +66,7 @@ The reconstructed driver has no project-wide license file in this repository. Th
 | `source/ftl` | Geometry, logical-to-physical mapping, block allocation, state, and sector I/O |
 | `source/system` | Original strings and position-independent global offset table |
 | `r20` | Historical SDK setup and reference-matching linker layout |
-| `blocksds` | Modern driver build, register aliases, and linker layout |
+| `blocksds` | Standalone modern driver source, build, and linker layout |
 
 ## Binary and protocol evidence
 

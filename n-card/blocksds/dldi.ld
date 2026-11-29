@@ -32,6 +32,6 @@ SECTIONS {
         . = ALIGN(4);
         __bss_end = .;
     } >dldi :driver
-    /DISCARD/ : { *(.nrio.got .ARM.exidx* .ARM.extab* .note.GNU-stack .comment) }
+    /DISCARD/ : { *(.ARM.exidx* .ARM.extab* .note.GNU-stack .comment) }
 }
 ASSERT(SIZEOF(.header) == 0x80, "Expected a 128-byte DLDI header")
