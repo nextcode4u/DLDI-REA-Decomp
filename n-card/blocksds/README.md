@@ -12,7 +12,8 @@ make
 The output is `build/nrio.dldi`. The Makefile uses `BLOCKSDS` and
 `WONDERFUL_TOOLCHAIN` in their normal SDK locations by default. Override them
 if your SDK lives elsewhere. `ARM_NONE_EABI_PATH` can point directly at the
-compiler bin directory, including its trailing slash.
+compiler's bin directory. Use `make V=1` for the full build commands or
+`make clean` to remove generated files.
 
 The driver routines are C. Assembly supplies the DLDI header and diagnostic
 strings only. The driver uses modern libnds Slot-1 register names directly.

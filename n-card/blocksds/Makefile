@@ -1,67 +1,97 @@
 .DEFAULT_GOAL := all
 .DELETE_ON_ERROR:
 
-BLOCKSDS ?= /opt/blocksds/core
+# SDK paths can be overridden on the command line or in the environment.
+BLOCKSDS           ?= /opt/blocksds/core
 WONDERFUL_TOOLCHAIN ?= /opt/wonderful
-ARM_NONE_EABI_PATH ?= $(WONDERFUL_TOOLCHAIN)/toolchain/gcc-arm-none-eabi/bin/
-CC := $(ARM_NONE_EABI_PATH)arm-none-eabi-gcc
-OBJCOPY := $(ARM_NONE_EABI_PATH)arm-none-eabi-objcopy
-SRC := source
+ARM_NONE_EABI_PATH ?= $(WONDERFUL_TOOLCHAIN)/toolchain/gcc-arm-none-eabi/bin
+
+TOOL_PREFIX := $(patsubst %/,%,$(ARM_NONE_EABI_PATH))/arm-none-eabi-
+CC      := $(TOOL_PREFIX)gcc
+OBJCOPY := $(TOOL_PREFIX)objcopy
+LIBNDS  := $(BLOCKSDS)/libs/libnds/include
+
 BUILD := build
-HOST_CC ?= cc
-PYTHON ?= python3
+ELF   := $(BUILD)/nrio.elf
+DLDI  := $(BUILD)/nrio.dldi
 
-ARCH := -mcpu=arm7tdmi -mthumb -mthumb-interwork
-CPPFLAGS += -DARM9
-CPPFLAGS += -isystem "$(BLOCKSDS)/libs/libnds/include"
-CFLAGS += $(ARCH) -std=gnu99 -Os -Wall -ffreestanding -fPIC -ffunction-sections -fdata-sections
-ASFLAGS += $(ARCH)
-LDFLAGS += $(ARCH) -nostdlib -Wl,-T,dldi.ld,--gc-sections,-Map,$(BUILD)/nrio.map -Os -flto
+SOURCE_DIRS := $(addprefix source/,dldi card nand ftl system)
+C_SOURCES   := $(foreach dir,$(SOURCE_DIRS),$(wildcard $(dir)/*.c))
+ASM_SOURCES := source/dldi/header.S source/system/data.S
+OBJECTS     := $(C_SOURCES:source/%.c=$(BUILD)/%.o) \
+               $(ASM_SOURCES:source/%.S=$(BUILD)/%.o)
 
-DIRS := $(addprefix $(SRC)/,dldi card nand ftl system)
-C_SOURCES := $(foreach dir,$(DIRS),$(wildcard $(dir)/*.c))
-ASM_SOURCES := $(SRC)/dldi/header.S $(SRC)/system/data.S
-OBJECTS := $(patsubst $(SRC)/%.c,$(BUILD)/%.o,$(C_SOURCES)) \
-           $(patsubst $(SRC)/%.S,$(BUILD)/%.o,$(ASM_SOURCES))
+# Thumb code targeting ARM7TDMI also runs on the ARM9.
+ARCH_FLAGS := -mcpu=arm7tdmi -mthumb -mthumb-interwork
+DRIVER_CPPFLAGS := -DARM9 -isystem "$(LIBNDS)"
+DRIVER_CFLAGS   := $(ARCH_FLAGS) -std=gnu99 -Os -Wall -ffreestanding -fPIC \
+                   -ffunction-sections -fdata-sections
+DRIVER_LDFLAGS  := $(ARCH_FLAGS) -nostdlib -Wl,-T,dldi.ld,--gc-sections,-Map,$(BUILD)/nrio.map \
+                   -Os -flto
 
-.PHONY: all test clean
-all: $(BUILD)/nrio.dldi
+# LTO keeps the FTL small enough for the 16 KiB slot. Compile the bus
+# separately so its entry points stay available to the register-level tests.
+$(BUILD)/ftl/%.o: FTL_FLAGS := -flto
 
-# Optimize the mapping and cache code together. Keep the NAND bus routines
-# separate so the register-level tests can exercise those exact entry points.
-$(BUILD)/ftl/%.o: CFLAGS += -flto
+# Use make V=1 to see the full compiler and linker commands.
+ifeq ($(V),1)
+Q :=
+else
+Q := @
+endif
 
-$(BUILD)/%.o: $(SRC)/%.c Makefile
+.PHONY: all clean check-sdk test
+all: $(DLDI)
+
+check-sdk:
+	@test -x "$(CC)" && test -x "$(OBJCOPY)" || { \
+		echo "ARM tools not found. Set WONDERFUL_TOOLCHAIN or ARM_NONE_EABI_PATH." >&2; exit 1; }
+	@test -f "$(LIBNDS)/nds/card.h" || { \
+		echo "BlocksDS libnds headers not found. Set BLOCKSDS to the SDK core directory." >&2; exit 1; }
+
+$(BUILD)/%.o: source/%.c Makefile | check-sdk
 	@mkdir -p "$(@D)"
-	"$(CC)" $(CPPFLAGS) $(CFLAGS) -MMD -MP -c "$<" -o "$@"
+	@echo "  CC      $<"
+	$(Q)"$(CC)" $(DRIVER_CPPFLAGS) $(CPPFLAGS) $(DRIVER_CFLAGS) $(CFLAGS) $(FTL_FLAGS) -MMD -MP -c "$<" -o "$@"
 
-$(BUILD)/%.o: $(SRC)/%.S Makefile
+$(BUILD)/%.o: source/%.S Makefile | check-sdk
 	@mkdir -p "$(@D)"
-	"$(CC)" $(ASFLAGS) -c "$<" -o "$@"
+	@echo "  AS      $<"
+	$(Q)"$(CC)" $(ARCH_FLAGS) $(ASFLAGS) -c "$<" -o "$@"
 
-$(BUILD)/nrio.elf: $(OBJECTS) Makefile dldi.ld
-	"$(CC)" $(LDFLAGS) -o "$@" $(OBJECTS) -lgcc
+$(ELF): $(OBJECTS) Makefile dldi.ld
+	@echo "  LD      $@"
+	$(Q)"$(CC)" $(DRIVER_LDFLAGS) $(LDFLAGS) -o "$@" $(OBJECTS) -lgcc
 
-$(BUILD)/nrio.dldi: $(BUILD)/nrio.elf
-	"$(OBJCOPY)" -O binary "$<" "$@"
+$(DLDI): $(ELF)
+	@echo "  OBJCOPY $@"
+	$(Q)"$(OBJCOPY)" -O binary "$<" "$@"
 
-HOST_FORMAT := ../udisk/format-native.c ../udisk/runtime.c ../udisk/payload.c ../nrioTool/sector-zero.c
-$(BUILD)/format-host.so: $(HOST_FORMAT) ../udisk/runtime.h ../udisk/format-native.h ../nrioTool/sector-zero.h Makefile
-	@mkdir -p "$(@D)"
-	$(HOST_CC) -std=c11 -O2 -shared -fPIC -Wall -Wextra -Werror $(HOST_FORMAT) -o "$@"
+clean:
+	$(RM) -r "$(BUILD)"
 
+# Host tests use fixtures from the full checkout. The standalone build
+# above has no dependency on them.
 ifneq ($(wildcard ../unified/test_bus_wait.py),)
-test: $(BUILD)/nrio.dldi $(BUILD)/format-host.so
-	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) ../unified/test_format_roundtrip.py $(BUILD)/nrio.elf $(BUILD)/format-host.so
-	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) ../unified/test_bus_wait.py $(BUILD)/nrio.elf $(BUILD)/format-host.so
+HOST_CC ?= cc
+PYTHON  ?= python3
 
+FORMAT_LIB := $(BUILD)/format-host.so
+FORMAT_SRC := ../udisk/format-native.c ../udisk/runtime.c ../udisk/payload.c ../nrioTool/sector-zero.c
+FORMAT_HDR := $(wildcard ../udisk/*.h) ../nrioTool/sector-zero.h
+
+$(FORMAT_LIB): $(FORMAT_SRC) $(FORMAT_HDR) Makefile
+	@mkdir -p "$(@D)"
+	@echo "  HOSTCC  $@"
+	$(Q)$(HOST_CC) -std=c11 -O2 -shared -fPIC -Wall -Wextra -Werror $(FORMAT_SRC) -o "$@"
+
+test: $(DLDI) $(FORMAT_LIB)
+	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) ../unified/test_format_roundtrip.py "$(ELF)" "$(FORMAT_LIB)"
+	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) ../unified/test_bus_wait.py "$(ELF)" "$(FORMAT_LIB)"
 else
 test:
 	@echo "Host tests require the full DLDI REA Decomp checkout." >&2
 	@exit 2
 endif
-
-clean:
-	$(RM) -r "$(BUILD)"
 
 -include $(OBJECTS:.o=.d)
