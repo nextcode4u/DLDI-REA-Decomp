@@ -293,7 +293,7 @@ pending:
     nrio_select_physical_page(nrio_old_physical_block, nrio_page_in_current_block);
     goto load_spare;
 advance_block:
-    nrio_block_in_current_zone = (u8)(nrio_block_in_current_zone + 1) % 62;
+    nrio_block_in_current_zone = (u8)(nrio_block_in_current_zone + 1) % 62u;
     if (__builtin_expect(nrio_block_in_current_zone != 0, 0)) {
         goto map_page;
     }

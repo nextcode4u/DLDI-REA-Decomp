@@ -39,3 +39,6 @@ ASSERT(SIZEOF(.header) == 0x80, "Expected a 128-byte DLDI header")
 ASSERT(SIZEOF(.got) == 0, "Unexpected GOT. NRIO must not need DLDI pointer scanning")
 ASSERT(SIZEOF(.bench_trace) == 0 || ADDR(.bench_trace) == ORIGIN(dldi) + 0x80,
        "Bench trace must follow the DLDI header")
+/* BlocksDS fatInitDefault() needs at least one sector after driver BSS. */
+ASSERT(__bss_end + 0x200 <= ORIGIN(dldi) + LENGTH(dldi),
+       "Leave a 512-byte sector for the default FAT cache")

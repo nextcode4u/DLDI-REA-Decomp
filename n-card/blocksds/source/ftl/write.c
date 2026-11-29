@@ -27,7 +27,7 @@ NRIO_ROUTINE(3fc0) int nrio_write_sector_with_mapping(void)
              (nrio_page_in_current_block =
                   (nrio_page_in_current_block + 1) & nrio_page_in_block_mask,
               nrio_page_in_current_block == 0)) &&
-            (value = ((nrio_block_in_current_zone + 1) & 0xff) % 0x3e,
+            (value = (u8)(nrio_block_in_current_zone + 1) % 62u,
              nrio_block_in_current_zone = (u8)value, value == 0)) {
             nrio_current_zone = nrio_current_zone + 1;
             nrio_load_zone();
