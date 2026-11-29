@@ -33,7 +33,7 @@ NRIO_ROUTINE(4978) WRITE_RESULT nrio_ftl_write(u32 offset, const void *input, u3
     unsigned attempts = 3;
     /* The card FIFO and ECC routine expect aligned words and may prefetch
        beyond the sector. Keep that lookahead inside an owned buffer. */
-    u32 aligned[130];
+    u32 *aligned = nrio_scratch;
     aligned[128] = aligned[129] = ~0u;
     if (!input || !count || sector >= nrio_sector_capacity ||
         count > nrio_sector_capacity - sector) return false;

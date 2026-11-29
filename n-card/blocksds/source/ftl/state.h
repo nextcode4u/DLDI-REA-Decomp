@@ -21,6 +21,10 @@ extern u8 nrio_pending_page_count;
 extern u32 nrio_block_table_address;
 extern u8 nrio_sector_in_page;
 extern u16 nrio_page_buffer[1024];
+/* Startup validation and the public sector callbacks run serially, like
+ * the rest of the FTL state. Share one sector plus ECC lookahead to avoid
+ * large local arrays on ARM7 loader stacks. */
+extern u32 nrio_scratch[130];
 
 extern u32 nrio_sector_base;
 extern u32 nrio_current_sector;

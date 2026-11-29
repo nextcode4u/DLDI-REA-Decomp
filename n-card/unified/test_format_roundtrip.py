@@ -29,7 +29,7 @@ BUFFER = 0x02310000
 
 
 class Driver:
-    def __init__(self, elf, nand, library, nand_id, data_base, erase_pages):
+    def __init__(self, elf, nand, library, nand_id, data_base, erase_pages, *, load_address=BASE):
         self.nand, self.library = nand, library
         self.data_base, self.erase_pages, self.nand_id = data_base, erase_pages, nand_id
         image = bytearray(elf.with_suffix(".dldi").read_bytes())
@@ -44,7 +44,7 @@ class Driver:
         assert image[0x60:0x68] == b"NRIO\x23\x00\x00\x00"
         allocation = 1 << image[13]
         assert bss_end - base <= allocation <= 0x8000 and len(image) <= allocation
-        self.delta = BASE - base
+        self.delta = load_address - base
         fix = image[14]
         image.extend(bytes(allocation - len(image)))
         for flag, start, end in ((1, base, data_end), (2, glue, glue_end), (4, got, got_end)):
@@ -56,9 +56,9 @@ class Driver:
         if fix & 8:
             image[bss - base:bss_end - base] = bytes(bss_end - bss)
         self.cpu = Uc(UC_ARCH_ARM, UC_MODE_ARM)
-        self.cpu.mem_map(BASE, 0x8000)
+        self.cpu.mem_map(load_address, 0x8000)
         self.cpu.mem_map(STOP, 0x30000)
-        self.cpu.mem_write(BASE, bytes(image))
+        self.cpu.mem_write(load_address, bytes(image))
         self.cpu.reg_write(UC_ARM_REG_SP, STACK)
         self.pending = defaultdict(dict)
         self.status = 0xc0
@@ -127,7 +127,9 @@ class Driver:
         assert self.arg(0) % 4 == 0
         # For user input routed through the ECC writer, final or unaligned
         # sectors must be copied to an aligned buffer with safe lookahead.
-        if ecc and STOP <= self.arg(0) < STACK:
+        is_scratch = ("nrio_scratch" in self.symbols and
+                      self.arg(0) == self.addr("nrio_scratch"))
+        if ecc and (STOP <= self.arg(0) < STACK or is_scratch):
             assert bytes(self.cpu.mem_read(self.arg(0) + SECTOR, 8)) == b"\xff" * 8
         data = bytes(self.cpu.mem_read(self.arg(0), SECTOR))
         self.pending[self.row()][self.arg(1)] = data

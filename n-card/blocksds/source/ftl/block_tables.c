@@ -46,13 +46,13 @@ extern void nrio_clear_block_map(void);
 extern void nrio_clear_free_table(void);
 extern void nrio_load_zone(void);
 
-/* Calico calls startup on a 1 KiB ARM7 thread stack. Check distinctness
- * globally in 4096-block windows rather than keeping a 2 KiB bitmap on
- * the stack. Every pass must see the same map that supplied the hashes. */
+/* Check distinctness globally in 4096-block windows using the sector
+ * scratch buffer. Map reads use nrio_page_buffer instead, so the bitmap
+ * survives each pass. All passes must see the same map. */
 static bool validate_block_table(u32 count, u32 blocks)
 {
     enum { WINDOW_BLOCKS = 4096 };
-    u32 seen[WINDOW_BLOCKS / 32];
+    u32 *seen = nrio_scratch;
     if (count < 64 || count > blocks) return false;
 
     for (u32 first = 0; first < blocks; first += WINDOW_BLOCKS) {

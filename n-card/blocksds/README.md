@@ -55,5 +55,12 @@ where a copied file had a matching SHA-1. Directly patched pre-expansion
 GM9i (`e0e517d`) also passed file-copy tests and launched the benchmark.
 The benchmark ran as usual after setting the C buffer.
 
+The Pico Launcher follow-up moves the validation bitmap and sector bounce
+buffers to a shared 520-byte workspace inside the same 16 KiB slot. The
+emulated callbacks fit a 512-byte stack with 128 bytes left for the
+caller. The build patches into stock Pico Launcher v1.3.0 at the expected
+ARM7 address. This verifies the patch and driver tests, not Pico Launcher
+or Pico Loader behavior on a physical N-Card.
+
 For benchmark write errors, see the [first failure diagnostic](bench/README.md).
 `make TRACE=1` builds the separate instrumented driver.

@@ -8,18 +8,20 @@ import sys
 from unicorn import UC_HOOK_MEM_WRITE
 from unicorn.arm_const import UC_ARM_REG_SP
 
-from test_format_roundtrip import BUFFER, PAGE, STACK, Driver, formatted_nand
+from test_format_roundtrip import BASE, BUFFER, PAGE, STACK, Driver, formatted_nand
 
-# Leave 128 bytes for the caller out of Calico's 1024-byte thread stack.
+# Pico Launcher gives its ARM7 service 512 bytes. Allow 128 for the caller.
+PICO_DLDI_ADDR = 0x037F8000
+STACK_SIZE = 512
 CALLER_RESERVE = 128
-DRIVER_BUDGET = 1024 - CALLER_RESERVE
+DRIVER_BUDGET = STACK_SIZE - CALLER_RESERVE
 
 
-def check(elf, lib, pages, nand_id):
+def check(elf, lib, pages, nand_id, load_address):
     nand, report, base = formatted_nand(lib, pages, 0x40000)
 
     def new_driver(image):
-        dldi = Driver(elf, image, lib, nand_id, base, pages)
+        dldi = Driver(elf, image, lib, nand_id, base, pages, load_address=load_address)
         dldi.cpu.reg_write(UC_ARM_REG_SP, STACK - CALLER_RESERVE)
         lowest = STACK - CALLER_RESERVE
 
@@ -27,8 +29,8 @@ def check(elf, lib, pages, nand_id):
             nonlocal lowest
             sp = uc.reg_read(UC_ARM_REG_SP)
             lowest = min(lowest, sp)
-            assert sp >= STACK - 1024, f"ARM7 stack overflow: {STACK-CALLER_RESERVE-sp} bytes"
-            assert addr >= STACK - 1024, f"Write below ARM7 stack: {addr:#x}"
+            assert sp >= STACK - STACK_SIZE, f"ARM7 stack overflow: {STACK-CALLER_RESERVE-sp} bytes"
+            assert addr >= STACK - STACK_SIZE, f"Write below ARM7 stack: {addr:#x}"
 
         dldi.cpu.hook_add(UC_HOOK_MEM_WRITE, on_write, begin=STACK - 4096, end=STACK - 1)
         return dldi, lambda: STACK - CALLER_RESERVE - lowest
@@ -45,7 +47,7 @@ def check(elf, lib, pages, nand_id):
     assert not driver.call("nrio_write_sectors", report.sectors, 1, BUFFER)
     assert driver.call("nrio_shutdown")
     assert stack_used() <= DRIVER_BUDGET
-    print(f"{pages} pages/block: startup and unaligned I/O used up to {stack_used()} stack bytes")
+    print(f"{load_address:#010x}, {pages} pages/block: startup and I/O used up to {stack_used()} stack bytes")
 
     # Force two zones to alias a physical block in the last validation
     # window of the largest geometry, so a single-window check cannot pass.
@@ -78,4 +80,5 @@ if __name__ == "__main__":
     library.udisk_payload_ecc.argtypes = [c.c_char_p, c.c_void_p]
     library.udisk_payload_ecc.restype = None
     for geometry, nand_id in ((64, 0x0555D5EC), (128, 0x2555D5EC)):
-        check(Path(sys.argv[1]), library, geometry, nand_id)
+        for load_address in (BASE, PICO_DLDI_ADDR):
+            check(Path(sys.argv[1]), library, geometry, nand_id, load_address)

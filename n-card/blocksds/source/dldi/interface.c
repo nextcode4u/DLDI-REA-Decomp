@@ -1,4 +1,4 @@
-#include "../nrio.h"
+#include "../ftl/state.h"
 
 extern bool nrio_ftl_write(u32 offset, const void *buffer, u32 size);
 extern void nrio_ftl_read(u32 offset, u32 buffer_address, u32 size);
@@ -14,13 +14,9 @@ volatile struct nrio_bench_trace nrio_bench_trace
         .nand_status = NRIO_TRACE_NO_STATUS
     };
 unsigned nrio_trace_nand_status;
-extern u32 nrio_bus_fault;
 #endif
 
 enum { SECTOR_SHIFT = 9 };
-
-extern u32 nrio_sector_capacity;
-
 
 NRIO_ROUTINE(1334) bool nrio_is_inserted(void)
 {
@@ -78,12 +74,12 @@ NRIO_ROUTINE(1378) bool nrio_read_sectors(u32 sector, u32 count, void *buffer)
     u32 offset, bytes;
     if (!buffer || !nrio_byte_range(sector, count, nrio_sector_capacity, &offset, &bytes)) return false;
     if ((u32)buffer & 3) {
-        u32 aligned[128];
+        const u8 *aligned = (const u8 *)nrio_scratch;
         u8 *dest = buffer;
         for (u32 i = 0; i < count; ++i) {
             nrio_ftl_read(offset, (u32)aligned, 512);
             if (!nrio_sector_capacity) return false;
-            for (unsigned b = 0; b < 512; ++b) *dest++ = ((const u8 *)aligned)[b];
+            for (unsigned b = 0; b < 512; ++b) *dest++ = aligned[b];
             offset += 512;
         }
     } else nrio_ftl_read(offset, (u32)buffer, bytes);

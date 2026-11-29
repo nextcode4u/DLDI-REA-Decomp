@@ -68,3 +68,4 @@ u32 nrio_cached_logical_page = 0xffffffff;
 
 u32 nrio_zone_map_fingerprints[256];
 u32 nrio_bus_fault;
+u32 nrio_scratch[130];
