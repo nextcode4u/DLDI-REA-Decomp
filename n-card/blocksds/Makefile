@@ -16,7 +16,7 @@ CPPFLAGS += -DARM9
 CPPFLAGS += -isystem "$(BLOCKSDS)/libs/libnds/include"
 CFLAGS += $(ARCH) -std=gnu99 -Os -Wall -ffreestanding -fPIC -ffunction-sections -fdata-sections
 ASFLAGS += $(ARCH)
-LDFLAGS += $(ARCH) -nostdlib -Wl,-T,dldi.ld,--gc-sections,-Map,$(BUILD)/nrio.map
+LDFLAGS += $(ARCH) -nostdlib -Wl,-T,dldi.ld,--gc-sections,-Map,$(BUILD)/nrio.map -Os -flto
 
 DIRS := $(addprefix $(SRC)/,dldi card nand ftl system)
 C_SOURCES := $(foreach dir,$(DIRS),$(wildcard $(dir)/*.c))
@@ -26,6 +26,10 @@ OBJECTS := $(patsubst $(SRC)/%.c,$(BUILD)/%.o,$(C_SOURCES)) \
 
 .PHONY: all test clean
 all: $(BUILD)/nrio.dldi
+
+# Optimize the mapping and cache code together. Keep the NAND bus routines
+# separate so the register-level tests can exercise those exact entry points.
+$(BUILD)/ftl/%.o: CFLAGS += -flto
 
 $(BUILD)/%.o: $(SRC)/%.c Makefile
 	@mkdir -p "$(@D)"

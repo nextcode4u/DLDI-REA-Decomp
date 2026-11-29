@@ -18,9 +18,16 @@ The driver routines are C. Assembly supplies the DLDI header and diagnostic
 strings only. The driver uses modern libnds Slot-1 register names directly.
 It does not build or link any r20 sources.
 
-The build uses the modern libnds Slot-1 register names, the compiler's native global offset table, and a 32 KiB DLDI reservation. `FIX_ALL` relocates compiler-generated pointers outside the GOT as well. The BSS workspace is cleared when patched and is not part of the output file. The modern build includes the write-cursor fix Apache Thunder verified in his devkitARM port.
+The driver fits a 16 KiB DLDI reservation, including its BSS workspace.
+It still supports reads and writes. The linker enforces the slot size.
+`FIX_ALL` relocates compiler-generated pointers outside the GOT as well.
+The BSS workspace is cleared when patched and is not part of the output file.
+The modern build includes the write-cursor fix Apache Thunder verified in
+his devkitARM port.
 
-For desktop patching, use `dlditool build/nrio.dldi app.nds`.
+For desktop patching, use `dlditool build/nrio.dldi app.nds` with an app
+that reserves at least 16 KiB. The tested dlditool warns about an undersized
+slot but may still patch it.
 The `dldipatch` shipped with the tested BlocksDS v1.25.0 installation
 reported success but left internal pointers at their old addresses.
 `dlditool` relocated the pointers and cleared the BSS in the same test.

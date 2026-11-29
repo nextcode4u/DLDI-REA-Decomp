@@ -2,7 +2,7 @@ OUTPUT_ARCH(arm)
 ENTRY(nrio_header)
 
 MEMORY {
-    dldi (rwx) : ORIGIN = 0xbf800000, LENGTH = 32K
+    dldi (rwx) : ORIGIN = 0xbf800000, LENGTH = 16K
 }
 PHDRS {
     driver PT_LOAD FLAGS(7);

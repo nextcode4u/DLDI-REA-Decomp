@@ -4,7 +4,7 @@ nrio_header:
     .word 0xbf8da5ed
     .asciz " Chishm"
     .byte 1                  @ DLDI version
-    .byte 15                 @ Reserved size is 32 KiB
+    .byte 14                 @ Reserved size is 16 KiB
     .byte 0x09               @ Relocate all pointers, including compiler veneers
     .byte 0                  @ Application allocation is filled by the patcher
 
