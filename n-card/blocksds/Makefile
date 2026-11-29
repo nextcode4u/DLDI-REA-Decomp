@@ -87,6 +87,7 @@ $(FORMAT_LIB): $(FORMAT_SRC) $(FORMAT_HDR) Makefile
 
 test: $(DLDI) $(FORMAT_LIB)
 	$(PYTHON) ../unified/test_dldi_pic.py "$(ELF)"
+	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) ../unified/test_dldi_stack.py "$(ELF)" "$(FORMAT_LIB)"
 	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) ../unified/test_format_roundtrip.py "$(ELF)" "$(FORMAT_LIB)"
 	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) ../unified/test_bus_wait.py "$(ELF)" "$(FORMAT_LIB)"
 else

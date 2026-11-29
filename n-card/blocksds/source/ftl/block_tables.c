@@ -46,6 +46,39 @@ extern void nrio_clear_block_map(void);
 extern void nrio_clear_free_table(void);
 extern void nrio_load_zone(void);
 
+/* Calico calls startup on a 1 KiB ARM7 thread stack. Check distinctness
+ * globally in 4096-block windows rather than keeping a 2 KiB bitmap on
+ * the stack. Every pass must see the same map that supplied the hashes. */
+static bool validate_block_table(u32 count, u32 blocks)
+{
+    enum { WINDOW_BLOCKS = 4096 };
+    u32 seen[WINDOW_BLOCKS / 32];
+    if (count < 64 || count > blocks) return false;
+
+    for (u32 first = 0; first < blocks; first += WINDOW_BLOCKS) {
+        for (unsigned i = 0; i < WINDOW_BLOCKS / 32; ++i) seen[i] = 0;
+        for (u16 zone = 0; zone < (count >> 6); ++zone) {
+            nrio_current_zone = zone;
+            for (unsigned i = 0; i < 64; ++i) nrio_physical_block_table[i] = ~0u;
+            nrio_load_physical_block_table();
+            if (nrio_bus_fault) return false;
+            for (unsigned i = 0; i < 64; ++i) {
+                u32 block = nrio_physical_block_table[i];
+                if (block >= blocks) return false;
+                u32 index = block - first;
+                if (index >= WINDOW_BLOCKS) continue;
+                u32 bit = 1u << (index & 31);
+                if (seen[index >> 5] & bit) return false;
+                seen[index >> 5] |= bit;
+            }
+            u32 hash = nrio_map_fingerprint(nrio_physical_block_table);
+            if (!first) nrio_zone_map_fingerprints[zone] = hash;
+            else if (nrio_zone_map_fingerprints[zone] != hash) return false;
+        }
+    }
+    return true;
+}
+
 NRIO_ROUTINE(31a8) int nrio_init_nand_geometry(u32 block_size, u16 blocks, u32 data_base, u32 mode)
 {
     (void)mode;
@@ -77,28 +110,11 @@ NRIO_ROUTINE(31a8) int nrio_init_nand_geometry(u32 block_size, u16 blocks, u32 d
         nrio_load_physical_block_table();
         if (nrio_bus_fault) return -1;
         u32 count = nrio_physical_block_table[63];
-        bool valid = count >= 64 && count <= blocks;
-        /* A table that aliases two slots is unsafe to write through. */
-        u32 seen[0x4000 / 32];
-        for (unsigned i = 0; i < (blocks + 31u) / 32; ++i) seen[i] = 0;
-        for (u16 zone = 0; valid && zone < (count >> 6); ++zone) {
-            nrio_current_zone = zone;
-            for (unsigned i = 0; i < 64; ++i) nrio_physical_block_table[i] = ~0u;
-            nrio_load_physical_block_table();
-            if (nrio_bus_fault) return -1;
-            for (unsigned i = 0; i < 64; ++i) {
-                u32 block = nrio_physical_block_table[i];
-                if (block >= blocks) { valid = false; break; }
-                u32 bit = 1u << (block & 31);
-                if (seen[block >> 5] & bit) { valid = false; break; }
-                seen[block >> 5] |= bit;
-            }
-            if (valid) nrio_zone_map_fingerprints[zone] = nrio_map_fingerprint(nrio_physical_block_table);
-        }
-        if (valid) {
+        if (validate_block_table(count, blocks)) {
             physical_blocks = (u16)count;
             break;
         }
+        if (nrio_bus_fault) return -1;
         nrio_block_table_address += block_size;
     }
     if (!physical_blocks) return -1;
