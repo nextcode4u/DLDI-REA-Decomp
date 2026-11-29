@@ -9,6 +9,7 @@ PHDRS {
 }
 SECTIONS {
     .header : { KEEP(*(.nrio.header)) } >dldi :driver
+    .bench_trace : { KEEP(*(.nrio.bench_trace)) } >dldi :driver
     .text : {
         *(SORT_BY_NAME(.nrio.[0-9]*))
         *(.text .text.* .stub)
@@ -36,3 +37,5 @@ SECTIONS {
 }
 ASSERT(SIZEOF(.header) == 0x80, "Expected a 128-byte DLDI header")
 ASSERT(SIZEOF(.got) == 0, "Unexpected GOT. NRIO must not need DLDI pointer scanning")
+ASSERT(SIZEOF(.bench_trace) == 0 || ADDR(.bench_trace) == ORIGIN(dldi) + 0x80,
+       "Bench trace must follow the DLDI header")

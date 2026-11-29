@@ -1,0 +1,180 @@
+diff --git a/source/main.c b/source/main.c
+index 17ad9f5..285849b 100644
+--- a/source/main.c
++++ b/source/main.c
+@@ -5,0 +6,3 @@
++#include <errno.h>
++
++#include "nrio_bench_trace.h"
+@@ -16 +19 @@
+-const char *pad_filename = "/benchmark_pad.bin";
++const char *pad_filename = "fat:/benchmark_pad.bin";
+@@ -23,0 +27 @@ bool fat_initialized = false;
++static bool pad_creation_failed;
+@@ -47,0 +52,54 @@ static void randomize_buffer(void *buffer, uint32_t size) {
++static volatile struct nrio_bench_trace *trace_get(void)
++{
++    const DLDI_INTERFACE *io = io_dldi_data;
++    if (!io || !dldiIsValid(io) || io->driverSize != 14 ||
++            memcmp(&io->ioInterface.ioType, "NRIO", 4) != 0)
++        return NULL;
++    volatile struct nrio_bench_trace *trace =
++        (volatile struct nrio_bench_trace *)((uintptr_t)io + NRIO_TRACE_OFFSET);
++    return trace->magic == NRIO_TRACE_MAGIC && trace->version == NRIO_TRACE_VERSION
++        ? trace : NULL;
++}
++
++static void trace_reset(void)
++{
++    volatile struct nrio_bench_trace *trace = trace_get();
++    if (trace) {
++        trace->calls = 0;
++        trace->successes = 0;
++        trace->error = 0;
++    }
++}
++
++static void write_error(const char *step, long offset, unsigned size)
++{
++    int saved_errno = errno;
++    static const char *const errors[] = {
++        "none", "argument", "not ready", "range", "bus/ready timeout",
++        "NAND status", "FTL/map/allocation"
++    };
++
++    ui_select_top();
++    printf("\x1b[2JWrite diagnostic\n\n");
++    printf("%s failed, errno %d\n", step, saved_errno);
++    printf("File off %lX / %u B\n", offset, size);
++
++    volatile struct nrio_bench_trace *trace = trace_get();
++    if (!trace) {
++        printf("NRIO trace unavailable\n");
++        return;
++    }
++    unsigned error = trace->error;
++    printf("DLDI calls %lu, OK %lu\n", (unsigned long)trace->calls,
++           (unsigned long)trace->successes);
++    if (!error) {
++        printf("No DLDI write failed\n");
++        return;
++    }
++    printf("DLDI %s\n", error < sizeof(errors)/sizeof(*errors) ? errors[error] : "unknown");
++    printf("LBA %lX / %lu sectors\n", (unsigned long)trace->sector, (unsigned long)trace->count);
++    printf("Capacity %lX sectors\n", (unsigned long)trace->capacity);
++    if (trace->nand_status != NRIO_TRACE_NO_STATUS)
++        printf("NAND status %02lX\n", (unsigned long)trace->nand_status);
++}
++
+@@ -57,0 +116,2 @@ static void create_pad_file(void) {
++    trace_reset();
++    errno = 0;
+@@ -60 +120,2 @@ static void create_pad_file(void) {
+-        printf("\x1b[41mCould not create pad file!\n");
++        pad_creation_failed = true;
++        write_error("pad open", 0, 0);
+@@ -70 +131,4 @@ static void create_pad_file(void) {
+-        if (fwrite(buffer, sizeof(buffer), 1, file) <= 0) {
++        errno = 0;
++        if (fwrite(buffer, sizeof(buffer), 1, file) != 1) {
++            pad_creation_failed = true;
++            write_error("pad write", i, sizeof(buffer));
+@@ -73 +136,0 @@ static void create_pad_file(void) {
+-            printf("\x1b[41m Error!\n");
+@@ -77,2 +140,5 @@ static void create_pad_file(void) {
+-    printf(" OK\n");
+-    fclose(file);
++    errno = 0;
++    if (fclose(file) != 0) {
++        pad_creation_failed = true;
++        write_error("pad close", PAD_FILE_SIZE, 0);
++    } else printf(" OK\n");
+@@ -211,0 +278,15 @@ static void benchmark_read_raw(bool dsi_sdmmc, bool sequential) {
++/* Write directly to the top console before entering the filesystem call.
++ * A call that never returns cannot print a normal error report. */
++static void write_progress(bool sequential, const char *step,
++                           unsigned number, unsigned total, long offset)
++{
++    ui_select_top();
++    printf("\x1b[0;0H512-byte %s write\n",
++           sequential ? "sequential" : "random");
++    printf("Write %4u / %-4u\n", number, total);
++    printf("Stage: %-12s\n", step);
++    printf("File off %08lX\n", (unsigned long)offset);
++    fflush(stdout);
++    ui_select_bottom();
++}
++
+@@ -212,0 +294 @@ static void benchmark_write(bool sequential) {
++    bool first_run = !fat_initialized;
+@@ -213,0 +296,3 @@ static void benchmark_write(bool sequential) {
++    if (first_run && pad_creation_failed) return;
++    trace_reset();
++    errno = 0;
+@@ -216,2 +301 @@ static void benchmark_write(bool sequential) {
+-        ui_select_top();
+-        printf("\x1b[41mCould not open '%s'!\n", pad_filename);
++        write_error("open r+b", 0, 0);
+@@ -240,0 +325,6 @@ static void benchmark_write(bool sequential) {
++        const bool live = curr_size == 512;
++        if (live) {
++            ui_select_top();
++            printf("\x1b[2J");
++            ui_select_bottom();
++        }
+@@ -243,9 +333,11 @@ static void benchmark_write(bool sequential) {
+-        if (sequential) {
+-            int pos = 0;
+-	    while (reads < reads_count) {
+-		if (pos == 0)
+-	            fseek(file, io_read_offset, SEEK_SET);
+-                if (fwrite(io_buffer, curr_size, 1, file) <= 0)
+-                    break;
+-		pos = (pos + curr_size) & 0x1FFFFF;
+-                reads++;
++        unsigned pos = 0;
++        long file_offset = 0;
++        while (reads < reads_count) {
++            file_offset = io_read_offset + (sequential ? pos : ((my_rand() & ~0x1FFu) & 0x1FFFFFu));
++            if (!sequential || !pos) {
++                if (live) write_progress(sequential, "fseek", reads+1, reads_count, file_offset);
++                errno = 0;
++                if (fseek(file, file_offset, SEEK_SET) != 0) {
++                    write_error("fseek", file_offset, curr_size);
++                    goto close_failed;
++                }
+@@ -253,6 +345,5 @@ static void benchmark_write(bool sequential) {
+-        } else {
+-            while (reads < reads_count) {
+-                fseek(file, ((my_rand() & (~0x1FF)) & 0x1FFFFF) + io_read_offset, SEEK_SET);
+-                if (fwrite(io_buffer, curr_size, 1, file) <= 0)
+-                    break;
+-                reads++;
++            if (live) write_progress(sequential, "fwrite", reads+1, reads_count, file_offset);
++            errno = 0;
++            if (fwrite(io_buffer, curr_size, 1, file) != 1) {
++                write_error("fwrite", file_offset, curr_size);
++                goto close_failed;
+@@ -259,0 +351,8 @@ static void benchmark_write(bool sequential) {
++            pos = (pos + curr_size) & 0x1FFFFF;
++            reads++;
++        }
++        if (live) write_progress(sequential, "fflush", reads, reads_count, file_offset);
++        errno = 0;
++        if (fflush(file) != 0) {
++            write_error("fflush", file_offset, curr_size);
++            goto close_failed;
+@@ -264 +363,6 @@ static void benchmark_write(bool sequential) {
+-        print_kilobytes_per_second(read_kilobytes, ticks_diff, reads < reads_count);
++        if (live) {
++            write_progress(sequential, "complete", reads, reads_count, file_offset);
++            printf("  OK (live trace)\n");
++        } else {
++            print_kilobytes_per_second(read_kilobytes, ticks_diff, reads < reads_count);
++        }
+@@ -267,0 +372,5 @@ static void benchmark_write(bool sequential) {
++    errno = 0;
++    if (fclose(file) != 0) write_error("fclose", -1, 0);
++    return;
++
++close_failed:

@@ -1,4 +1,7 @@
 #include "../ftl/state.h"
+#ifdef NRIO_BENCH_TRACE
+#include "../dldi/bench_trace.h"
+#endif
 
 extern u8 nrio_read_status(void);
 extern void nrio_page_operation(u32 operation);
@@ -48,6 +51,10 @@ NRIO_ROUTINE(1814) u8 nrio_find_free_block(void)
 NRIO_ROUTINE(191c) unsigned nrio_decode_nand_status(void)
 {
     u8 status = nrio_read_status();
+#ifdef NRIO_BENCH_TRACE
+    if ((status & 0xc1) != 0xc0 && nrio_trace_nand_status == NRIO_TRACE_NO_STATUS)
+        nrio_trace_nand_status = status;
+#endif
     if ((status & 0x40) == 0) {
         return 2;
     }

@@ -11,7 +11,14 @@ CC      := $(TOOL_PREFIX)gcc
 OBJCOPY := $(TOOL_PREFIX)objcopy
 LIBNDS  := $(BLOCKSDS)/libs/libnds/include
 
+# Keep instrumentation in its own artifact, and out of normal homebrew builds.
+TRACE ?= 0
+ifeq ($(TRACE),1)
+BUILD := build-trace
+TRACE_CPPFLAGS := -DNRIO_BENCH_TRACE
+else
 BUILD := build
+endif
 ELF   := $(BUILD)/nrio.elf
 DLDI  := $(BUILD)/nrio.dldi
 
@@ -52,7 +59,7 @@ check-sdk:
 $(BUILD)/%.o: source/%.c Makefile | check-sdk
 	@mkdir -p "$(@D)"
 	@echo "  CC      $<"
-	$(Q)"$(CC)" $(DRIVER_CPPFLAGS) $(CPPFLAGS) $(DRIVER_CFLAGS) $(CFLAGS) $(FTL_FLAGS) -MMD -MP -c "$<" -o "$@"
+	$(Q)"$(CC)" $(DRIVER_CPPFLAGS) $(TRACE_CPPFLAGS) $(CPPFLAGS) $(DRIVER_CFLAGS) $(CFLAGS) $(FTL_FLAGS) -MMD -MP -c "$<" -o "$@"
 
 $(BUILD)/%.o: source/%.S Makefile | check-sdk
 	@mkdir -p "$(@D)"
@@ -90,6 +97,9 @@ test: $(DLDI) $(FORMAT_LIB)
 	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) ../unified/test_dldi_stack.py "$(ELF)" "$(FORMAT_LIB)"
 	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) ../unified/test_format_roundtrip.py "$(ELF)" "$(FORMAT_LIB)"
 	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) ../unified/test_bus_wait.py "$(ELF)" "$(FORMAT_LIB)"
+ifeq ($(TRACE),1)
+	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) ../unified/test_bench_trace.py "$(ELF)" "$(FORMAT_LIB)"
+endif
 else
 test:
 	@echo "Host tests require the full DLDI REA Decomp checkout." >&2
