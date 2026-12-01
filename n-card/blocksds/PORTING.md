@@ -16,10 +16,17 @@ are shared by the page code and the FTL.
   at a fixed offset or clear the application's BSS from the driver. When
   embedding, keep this separately linked DLDI image. Its linker symbols
   delimit its own workspace, not the host application's workspace.
-- The driver needs only `FIX_BSS` in addition to ordinary header relocation.
-  When loading a raw `.dldi` yourself, copy the file into a full-sized
-  allocation and zero the BSS. A loader that copies a full reservation
-  needs a padded source, such as a patched application's DLDI slot.
+- The driver advertises `FIX_BSS`. A loader should still honor that flag,
+  even though this driver's startup has been tested with uncleared BSS.
+  Copy a raw `.dldi` into the full reserved allocation before clearing BSS.
+  A loader that copies the full reservation needs a padded source, such as
+  a patched application's DLDI slot.
+- Startup drops the old mount, read cursor, and bus fault. It validates
+  the map and scans the spare markers for zone zero. The other zone
+  caches are invalid until first use, then built the same way. Incomplete
+  replacements are recovered from the on-flash markers without a NAND write
+  during startup. The BSS holds ordinary reusable buffers and mapping state,
+  not preloaded file data.
 - Give Slot-1 to the CPU executing the callbacks. Serialize calls to this
   driver and don't share the cart bus with another operation mid-transfer.
   When ARM7 serves ARM9 callers, the host handles buffer visibility and
@@ -35,6 +42,13 @@ are shared by the page code and the FTL.
 ## Integrating with DS-Homebrew/DLDI
 
 Use its common BlocksDS DLDI header in place of `source/dldi/header.S`.
+Our header already points directly at the six `DLDI_*` callbacks.
+There is no interface struct or wrapper layer to strip out.
+[DS-Homebrew's direct-callback change](https://github.com/DS-Homebrew/DLDI/commit/4de1c2e147f651b4a80778177d7d672a57e29621)
+
+An application such as nrio-usb-disk can link hot routines into ARM9 ITCM
+if it owns that memory. The standalone DLDI cannot assume the host's ITCM
+layout or that it is running on ARM9. Keep ITCM placement in the app's build.
 Keep the command and FIFO code (`bus.c` and `fifo.c`) compiled as ARMv4T
 ARM and the remaining C as Thumb. Link with position-independent
 interworking veneers and check relocation, BSS size, and hardware
@@ -59,10 +73,11 @@ behavior when changing the build.
 
 ## Verification of this port
 
-The default build matches the Direct Write driver used for the hardware
-benchmark byte for byte. Host tests exercise the relocated callbacks on
-an ARMv4T CPU model at two addresses. The SDK demo dispatch test checks
-Auto, ARM7, and ARM9 selection.
+Host tests exercise relocated callbacks on an ARMv4T CPU model. Startup
+with deliberately uncleared BSS, retry after a failed probe, and remount
+after writes were tested with 64 and 128 pages per erase block. The dirty
+and cleared runs produced identical NAND data and spare records. The
+startup test lives in the full repository, outside the standalone build.
 
 Thanks to lifehackerhansol for reviewing the build and pushing for normal
 sections and BSS, and Apache Thunder for the hardware comparisons.

@@ -51,13 +51,7 @@ bool DLDI_ReadSectors(u32 sector, u32 count, void *buffer)
     return nrio_sector_capacity != 0;
 }
 
-extern u32 __bss_start[], __bss_end[];
-
 bool DLDI_Startup(void)
 {
-    // A fresh mount must not reuse mapping or pending-write state from
-    // an earlier session in the same process.
-    for (u32 *p = __bss_start; (uintptr_t)p < (uintptr_t)__bss_end; ++p)
-        *p = 0;
     return nrio_ftl_init(0);
 }

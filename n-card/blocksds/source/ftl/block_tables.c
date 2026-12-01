@@ -107,19 +107,8 @@ int nrio_init_nand_geometry(u32 block_size, u16 blocks, u32 data_base, u32 mode)
         ((u32)(zones * 62) << (nrio_sectors_per_block_shift + 2)) - nrio_sector_base;
     nrio_block_count = physical_blocks;
     nrio_initialize_zone_zero = 1;
-    nrio_logical_block_map = nrio_zone_zero_mapping;
-    nrio_free_block_table = nrio_zone_zero_free;
-    nrio_pending_physical_block = nrio_zero_pending_physical;
-    nrio_old_physical_block = nrio_zero_old_physical;
-    nrio_physical_block_table = nrio_zone_zero_physical;
     nrio_current_zone = 0;
-    nrio_pending_logical_block = nrio_zero_pending_logical;
     nrio_zone_count = zones;
-    nrio_pending_page_count = nrio_zero_pending_pages;
-
-    nrio_clear_block_map();
-    nrio_clear_free_table();
     nrio_load_zone();
-    if (!nrio_sector_capacity) return -1;
-    return 0;
+    return nrio_sector_capacity ? 0 : -1;
 }

@@ -8,7 +8,6 @@ int nrio_init_nand_geometry(u32 block_size, u16 blocks, u32 data_base, u32 mode)
 void nrio_load_zone(void);
 void nrio_load_physical_block_table(void);
 void nrio_clear_block_map(void);
-void nrio_clear_free_table(void);
 u8 nrio_classify_physical_block(u8 block);
 u8 nrio_find_free_block(void);
 u8 nrio_allocate_free_block(void);

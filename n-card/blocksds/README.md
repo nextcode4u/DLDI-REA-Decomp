@@ -1,7 +1,7 @@
 # BlocksDS NRIO DLDI
 
 A standalone read/write DLDI for N-Card and compatible NAND flashcarts.
-Plain `make` builds the hardware-tested **Direct Write** driver.
+Plain `make` builds the **Direct Write** driver.
 
 ## Build and patch
 
@@ -48,19 +48,22 @@ running the callbacks. BlocksDS can select ARM7 in Auto, or an app can
 call `dldiSetMode(DLDI_MODE_ARM9)` before mounting.
 
 The driver uses ordinary sections and requires only `FIX_BSS` beyond normal
-header relocation. The reference build is 10,480 bytes on disk and takes
-15,652 bytes including BSS. That leaves 732 bytes in a 16 KiB slot, enough
-for the BlocksDS default FAT cache's 512-byte sector. Startup clears only
-the driver's workspace. The linker checks the reservation on every build.
+header relocation. The build measured 10,280 bytes on disk and 15,448 bytes
+including BSS, leaving 936 bytes in a 16 KiB slot. The linker checks that
+at least 512 bytes remain for the BlocksDS default FAT cache. Startup
+invalidates the previous mount and rebuilds the mapping from NAND without
+clearing the whole workspace.
 
-Direct Write completed ARM9 reads and writes on hardware. Its forced-ARM7
-writes have been checked in emulation but not on a cart.
+The earlier Direct Write build completed ARM9 reads and writes on hardware.
+The startup cleanup and forced-ARM7 writes have been checked in emulation.
+They still need a hardware pass.
 
 See [porting notes](PORTING.md) for host and loader integration.
 
 ## Direct Write hardware results
 
-Sequential comparison on the same physical N-Card and pad file, with ARM9
+These results are from the earlier Direct Write build. Sequential comparison
+on the same physical N-Card and pad file, with ARM9
 selected and a 4096-byte C buffer. Stock uses the original driver with
 relocation corrected. All figures are as displayed by the benchmark.
 

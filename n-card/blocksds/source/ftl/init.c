@@ -11,6 +11,8 @@ bool nrio_ftl_init(u32 mode)
 {
     u32 id, previous = 0;
     struct nrio_geometry geometry;
+    // Invalidate the previous mount before probing. Zone maps and pending
+    // writes are reconstructed from NAND, never inherited from this workspace.
     nrio_sector_capacity = 0;
     nrio_cached_logical_page = ~0u;
     nrio_bus_fault = 0;

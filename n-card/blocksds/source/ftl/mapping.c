@@ -21,12 +21,9 @@ void nrio_load_zone(void)
         nrio_logical_block_map = nrio_zone_zero_mapping;
         nrio_initialize_zone_zero = 0;
         nrio_nonzero_zone_active = 0;
+        // Cache IDs of zero cannot match a nonzero zone.
         nrio_first_cached_zone = 0;
-        nrio_pending_logical_block = nrio_zero_pending_logical;
-        nrio_pending_physical_block = nrio_zero_pending_physical;
-        nrio_old_physical_block = nrio_zero_old_physical;
         nrio_second_cached_zone = 0;
-        nrio_pending_page_count = nrio_zero_pending_pages;
         nrio_free_block_table = nrio_zone_zero_free;
         nrio_clear_block_map();
         nrio_pending_logical_block = 0xff;
@@ -153,10 +150,6 @@ void nrio_load_zone(void)
             nrio_physical_block_table = nrio_second_cache_physical;
             nrio_logical_block_map = nrio_second_cache_mapping;
             nrio_free_block_table = nrio_second_cache_free;
-            nrio_pending_physical_block = nrio_second_pending_physical;
-            nrio_old_physical_block = nrio_second_old_physical;
-            nrio_pending_logical_block = nrio_second_pending_logical;
-            nrio_pending_page_count = nrio_second_pending_pages;
             nrio_second_cached_zone = nrio_current_zone;
             nrio_second_cache_active = 1;
             goto scan_new_zone;
@@ -174,10 +167,6 @@ void nrio_load_zone(void)
         nrio_second_pending_logical = nrio_pending_logical_block;
         nrio_second_pending_pages = nrio_pending_page_count;
     }
-    nrio_pending_physical_block = nrio_first_pending_physical;
-    nrio_old_physical_block = nrio_first_old_physical;
-    nrio_pending_logical_block = nrio_first_pending_logical;
-    nrio_pending_page_count = nrio_first_pending_pages;
     nrio_physical_block_table = nrio_first_cache_physical;
     nrio_logical_block_map = nrio_first_cache_mapping;
     nrio_free_block_table = nrio_first_cache_free;

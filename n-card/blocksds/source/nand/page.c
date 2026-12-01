@@ -11,14 +11,6 @@ void nrio_clear_block_map(void)
     }
 }
 
-void nrio_clear_free_table(void)
-{
-    u32 index;
-    for (index = 0; index != 64; ++index) {
-        nrio_free_block_table[index] = 0xff;
-    }
-}
-
 void nrio_set_nand_address(u32 address)
 {
     nrio_nand_address = address;
