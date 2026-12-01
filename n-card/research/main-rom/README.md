@@ -26,8 +26,13 @@ flashed. It contains no ROM images, NAND dumps, or embedded key data.
 | ARM7 at `0x8800` | 64 bytes matching each of spare pages 1, 4 and 5 |
 
 The prefix at `0x0C00` starts with `gao`. Only the first 20 bytes are
-potentially nonzero in these samples. Its field meanings are unresolved.
-Likewise, the mapping describes the header read in these captures. The
+potentially nonzero in these samples. The legacy NAND host DLL writes
+the save pair at raw offsets `0x0E–0x0F`. Those pairs match the save
+command parameters observed in stock XMenu, but the first-stage code does
+not show who reads the pair on direct boot.
+[Host writer replay](../safe-mode-usb/README.md)
+
+The mapping describes the header read in these captures. The
 first stage switches ASIC modes and then uses `B7` to read the **next**
 ROM. That does not show that a `B7` read in the original main-ROM mode
 exposes the same early windows. nrioTool can now log both read paths.
@@ -35,12 +40,35 @@ The stock header setup word `0x10830000` appears on both 64- and
 128-page dumps in the sample set, so it cannot identify erase geometry
 by itself.
 
+### Block-0 spare and prefix cross-check
+
+Apache's `Dumps.zip` and `BootlegDumps.zip` contain 11 captures, not
+necessarily 11 distinct carts. All 11 main headers say `DSGB`, and the
+three ARM7 spare copies match within each capture. All eight captures in
+the bootleg archive have an all-`FF` spare record at `0x00–0x3F`. All
+three in the logical ROM archive have a populated record there, mirrored
+in the logical header view as shown above. Neither observation identifies
+that record as ECC or proves it can be discarded. Preserve it when it is
+available. The boot-key fragment in spare records 2 and 3 overlaps
+between records, so it is not two or three complete copies of the fragment.
+
+Cross-checking the NAND IDs in the backup metadata, raw byte `0x13` is
+`4F` on the 128 MiB samples and `CF` on the 256 MiB, 1 GiB and 2 GiB samples.
+Both values occur on 64-page erase blocks, and `CF` also occurs on
+128-page blocks. So this byte alone identifies neither the capacity nor
+the erase size. The stock host writer hardcodes `CF`. Whether a boot
+path uses the byte as a configuration flag or for something else is
+still unknown. The card's ROM chip-ID reply and its physical NAND ID
+are separate observations. Do not derive either from this byte.
+
 The modified DS Linker’s decoded secure area differs from the stock
 ExpressCard only at `0x4008–0x400F`. Both ExpressCards match each other
 there. The stored/decoded CRCs are `3682/BF15` and `450D/9F6A`
 respectively. Apache’s custom key and game-code combination failed on
-hardware. Neither the captures nor this reconstruction establish which
-boot check rejected it.
+hardware. Apache also reported that his corrected-CRC main-ROM edit
+still did not appear on the 3DS HOME Menu. That makes the CRC alone an
+insufficient explanation for that case. Neither the dumps nor this
+reconstruction establish which 3DS check rejected it.
 
 ## What this gives a custom XMenu
 
@@ -59,11 +87,11 @@ The database’s numeric values are not claimed as physical save sizes.
 [Autorun save slots and XMenu’s 4 Mbit patch](AUTORUN-SAVE.md) documents
 the three stock uDisk slots and the XMenu ARM7 overlay confirmed in replay.
 No save configuration instruction was identified in the first-stage
-cartridge load sequence. Whether a direct-boot bootleg gets its save
-setting from the raw prefix, another NAND region, or an ASIC default is
-still open. The best next evidence would be a read-only bus trace from
-an untouched direct-boot cart and one stock XMenu game launch, with the
-game’s save type known independently.
+cartridge load sequence. The host writer identifies how the raw prefix
+is constructed, not whether the ASIC consumes it on direct boot. The best
+next evidence would be a read-only bus trace from an untouched direct-boot
+cart and one stock XMenu game launch, with the game’s save type known
+independently.
 
 Apache’s modern XuluMenu bootloader hands control to an existing stock
 XMenu using a compatibility flag. It’s useful corroboration, but the
