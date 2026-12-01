@@ -35,9 +35,6 @@ extern u8 nrio_new_sector_request;
 extern u32 nrio_sector_count;
 extern u32 nrio_zone_map_fingerprints[256];
 extern u32 nrio_bus_fault;
-#ifdef NRIO_RETAIL_PREVIEW
-extern bool nrio_preview_ambiguous;
-#endif
 static inline void nrio_latch_bus_fault(void)
 {
     nrio_bus_fault = 1;

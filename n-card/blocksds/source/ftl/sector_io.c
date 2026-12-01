@@ -30,10 +30,8 @@ bool nrio_ftl_write(u32 offset, const void *input, u32 length)
     unsigned attempts = 3;
     u32 *aligned = nrio_scratch;
     aligned[128] = aligned[129] = ~0u;
-#ifdef NRIO_FAST_IO
     // The bounded ARM FIFO reads exactly 512 bytes from aligned buffers.
     const bool needs_alignment = ((uintptr_t)input & 3u) != 0;
-#endif
     if (!input || !count || sector >= nrio_sector_capacity ||
         count > nrio_sector_capacity - sector) return false;
     do {
@@ -45,12 +43,7 @@ bool nrio_ftl_write(u32 offset, const void *input, u32 length)
         const u8 *buffer = input;
         int index = 0;
         do {
-#ifdef NRIO_FAST_IO
             if (needs_alignment) {
-#else
-            // Keep the legacy writer's lookahead inside an owned buffer.
-            if (((u32)buffer & 3u) || (u32)index == count - 1) {
-#endif
                 u8 *dst = (u8 *)aligned;
                 for (unsigned b = 0; b < 512; ++b) dst[b] = buffer[b];
                 nrio_write_buffer = dst;

@@ -1,17 +1,8 @@
 #include "state.h"
 #include "ftl.h"
 #include "mapping.h"
-#ifdef NRIO_FAST_IO
 #include "zone_math.h"
-#endif
 #include "../nand/page.h"
-#ifdef NRIO_RETAIL_SAVE
-static void stage_blank_page(void)
-{
-    for (unsigned i = 0; i < 1024; ++i)
-        nrio_page_buffer[i] = 0xffff;
-}
-#endif
 
 int nrio_write_sector_with_mapping(void)
 {
@@ -26,11 +17,7 @@ int nrio_write_sector_with_mapping(void)
              (nrio_page_in_current_block =
                   (nrio_page_in_current_block + 1) & nrio_page_in_block_mask,
               nrio_page_in_current_block == 0)) &&
-#ifdef NRIO_FAST_IO
             (value = nrio_next_block_in_zone(nrio_block_in_current_zone),
-#else
-            (value = (u8)(nrio_block_in_current_zone + 1) % 62u,
-#endif
              nrio_block_in_current_zone = (u8)value, value == 0)) {
             nrio_current_zone = nrio_current_zone + 1;
             nrio_load_zone();
@@ -49,15 +36,9 @@ int nrio_write_sector_with_mapping(void)
         nrio_logical_block_index = value >> (s8)nrio_sectors_per_block_shift;
         nrio_sector_in_current_page = (u8)(nrio_current_sector + nrio_sector_base) & 3;
         nrio_page_in_current_block = (u8)value & nrio_page_in_block_mask;
-#ifdef NRIO_FAST_IO
         nrio_zone_index = nrio_zone_for_block(nrio_logical_block_index);
         nrio_block_in_current_zone = nrio_block_in_zone(nrio_logical_block_index, nrio_zone_index);
         if (nrio_current_zone != nrio_zone_index) {
-#else
-        nrio_block_in_current_zone = (u8)(nrio_logical_block_index % 0x3e);
-        nrio_zone_index = (u16)(nrio_logical_block_index / 0x3e);
-        if ((u32)nrio_current_zone != (nrio_logical_block_index / 0x3e & 0xffff)) {
-#endif
             nrio_current_zone = nrio_zone_index;
             nrio_load_zone();
             if (!nrio_sector_capacity) return 9;
@@ -125,10 +106,6 @@ int nrio_write_sector_with_mapping(void)
                 nrio_select_physical_page(nrio_old_physical_block, nrio_page_in_current_block);
                 nrio_page_operation(NRIO_PAGE_READ_SPARE);
                 status = nrio_check_spare_markers();
-#ifdef NRIO_RETAIL_SAVE
-                if (status == 0xff) stage_blank_page();
-                else if (status != 0) return 9;
-#endif
                 if (status == 0) {
                     for (nrio_sector_in_page = nrio_sector_count; nrio_sector_in_page < 4;
                          nrio_sector_in_page = nrio_sector_in_page + 1) {
@@ -156,10 +133,6 @@ int nrio_write_sector_with_mapping(void)
             nrio_select_physical_page(nrio_old_physical_block, nrio_page_in_current_block);
             nrio_page_operation(NRIO_PAGE_READ_SPARE);
             status = nrio_check_spare_markers();
-#ifdef NRIO_RETAIL_SAVE
-            if (status == 0xff) stage_blank_page();
-            else if (status != 0) return 9;
-#endif
             if (status == 0) {
                 nrio_sector_in_page = 0;
                 read_cursor = 0;

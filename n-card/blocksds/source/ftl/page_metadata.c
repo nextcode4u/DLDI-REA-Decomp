@@ -143,10 +143,6 @@ u8 nrio_classify_physical_block(u8 block)
             (last_marker >= 62 && last_marker != 0xff)) return 0xfe;
         if (first_marker == last_marker) {
             if (first_marker != 0xff) {
-#ifdef NRIO_RETAIL_PREVIEW
-                if (nrio_logical_block_map[first_marker] != 0xff)
-                    nrio_preview_ambiguous = true;
-#endif
                 nrio_logical_block_map[first_marker] = block;
                 return 0;
             }
@@ -159,9 +155,6 @@ u8 nrio_classify_physical_block(u8 block)
                 nrio_pending_physical_block = block;
                 return 0xfa;
             }
-#ifdef NRIO_RETAIL_PREVIEW
-            nrio_preview_ambiguous = true;
-#endif
             /* A read-only mount must not clean up duplicate pending blocks. */
             return 0xfe;
         }

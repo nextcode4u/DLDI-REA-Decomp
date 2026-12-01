@@ -57,7 +57,7 @@ The checks compare function results, driver state, buffer writes, and Slot-1 tra
 
 Apache Thunder tested the C build on a physical N-Card using GodMode9i. It mounted the card, deleted the benchmark's pad file, and copied a file between folders successfully. The benchmark reported about 4.2 MB/s for sequential and random 2 MiB reads. At the time, writes appeared to stall with both the C build and the stock driver. [Original hardware test notes](r20/compiled-from-c/README.md#hardware-test)
 
-Later tests showed the modern BlocksDS driver completing sequential writes with the benchmark’s C buffer set to 4096. The 1 KiB result rose from about 17 KB/s to 1.1 MB/s after changing that setting. The comparison runs did not establish which exact driver build produced every result. [BlocksDS benchmark results](blocksds/bench/README.md#hardware-results)
+The current BlocksDS driver was benchmarked against the stock driver on the same cart with ARM9 selected and a 4096-byte C buffer. [BlocksDS benchmark results](blocksds/bench/README.md#direct-write-hardware-results)
 
 ## Physical NAND recovery
 

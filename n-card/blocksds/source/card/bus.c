@@ -249,15 +249,7 @@ void nrio_read_nand_sector(u32 *output, u32 sector_in_page)
 
     begin_nand_data_read();
     REG_ROMCTRL = 0xa1000000;
-#ifdef NRIO_FAST_IO
     nrio_fifo_read(output);
-#else
-    for (unsigned i = 0; i < 128; ++i) {
-        if (!nrio_wait_card_data()) return;
-        *output++ = REG_CARD_DATA_RD;
-    }
-    (void)nrio_wait_card_idle();
-#endif
 }
 
 void nrio_erase_nand_block(void)
@@ -297,17 +289,7 @@ void nrio_write_nand_sector_raw(const u8 *input, u32 sector)
     REG_CARD_COMMAND[1] = 0;
     REG_CARD_COMMAND[7] = *input++;
     REG_ROMCTRL = 0xe1000008;
-#ifdef NRIO_FAST_IO
     nrio_fifo_write(input - 1);
-#else
-    for (unsigned i = 0; i < 127; ++i) {
-        if (!nrio_wait_card_data()) return;
-        REG_CARD_DATA_RD = load_le32_and_advance(&input);
-    }
-    if (!nrio_wait_card_data()) return;
-    REG_CARD_DATA_RD = input[0] | ((u32)input[1] << 8) | ((u32)input[2] << 16) | 0xff000000u;
-    (void)nrio_wait_card_idle();
-#endif
 }
 
 void nrio_write_nand_spare(const u32 *input)

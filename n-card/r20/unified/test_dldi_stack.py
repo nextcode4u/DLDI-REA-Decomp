@@ -10,7 +10,7 @@ from unicorn.arm_const import UC_ARM_REG_SP
 
 from test_format_roundtrip import BASE, BUFFER, PAGE, STACK, Driver, formatted_nand
 
-# Pico Launcher gives its ARM7 service 512 bytes. Allow 128 for the caller.
+# Budget 512 bytes for the ARM7 stack, with 128 reserved for the caller.
 PICO_DLDI_ADDR = 0x037F8000
 STACK_SIZE = 512
 CALLER_RESERVE = 128

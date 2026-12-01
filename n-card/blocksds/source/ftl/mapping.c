@@ -1,8 +1,6 @@
 #include "state.h"
 #include "mapping.h"
-#ifdef NRIO_FAST_IO
 #include "zone_math.h"
-#endif
 #include "../nand/page.h"
 /* Zone zero has a dedicated set of tables. Two other zones share the remaining
  * caches. Preserve each cached zone's pending write before switching tables.
@@ -232,13 +230,8 @@ u32 nrio_read_sector_with_ecc_mapping(void)
     nrio_sector_in_current_page = sector & 3;
     nrio_page_in_current_block = page & nrio_page_in_block_mask;
     nrio_logical_block_index = page >> nrio_sectors_per_block_shift;
-#ifdef NRIO_FAST_IO
     nrio_zone_index = nrio_zone_for_block(nrio_logical_block_index);
     nrio_block_in_current_zone = nrio_block_in_zone(nrio_logical_block_index, nrio_zone_index);
-#else
-    nrio_block_in_current_zone = nrio_logical_block_index % 62;
-    nrio_zone_index = nrio_logical_block_index / 62;
-#endif
     if (nrio_current_zone != nrio_zone_index) {
         nrio_current_zone = nrio_zone_index;
         nrio_load_zone();
@@ -294,11 +287,7 @@ pending:
     nrio_select_physical_page(nrio_old_physical_block, nrio_page_in_current_block);
     goto load_spare;
 advance_block:
-#ifdef NRIO_FAST_IO
     nrio_block_in_current_zone = nrio_next_block_in_zone(nrio_block_in_current_zone);
-#else
-    nrio_block_in_current_zone = (u8)(nrio_block_in_current_zone + 1) % 62u;
-#endif
     if (__builtin_expect(nrio_block_in_current_zone != 0, 0)) {
         goto map_page;
     }

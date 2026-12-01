@@ -2,9 +2,6 @@
 #include "page.h"
 #include "../card/bus.h"
 #include "../ftl/mapping.h"
-#ifdef NRIO_BENCH_TRACE
-#include "../dldi/bench_trace.h"
-#endif
 
 void nrio_clear_block_map(void)
 {
@@ -51,10 +48,6 @@ u8 nrio_find_free_block(void)
 unsigned nrio_decode_nand_status(void)
 {
     u8 status = nrio_read_status();
-#ifdef NRIO_BENCH_TRACE
-    if ((status & 0xc1) != 0xc0 && nrio_trace_nand_status == NRIO_TRACE_NO_STATUS)
-        nrio_trace_nand_status = status;
-#endif
     if ((status & 0x40) == 0) {
         return 2;
     }

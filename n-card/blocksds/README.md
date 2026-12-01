@@ -1,7 +1,7 @@
 # BlocksDS NRIO DLDI
 
 A standalone read/write DLDI for N-Card and compatible NAND flashcarts.
-The default build is the hardware-tested **Direct Write** driver.
+Plain `make` builds the hardware-tested **Direct Write** driver.
 
 ## Build and patch
 
@@ -56,9 +56,6 @@ file copy/delete and remount, zone arithmetic, ECC, and short or stalled
 transfers. Modern and older homebrew have run with earlier builds of the
 portable 16 KiB driver. Direct Write completed ARM9 reads and writes on
 hardware. Its forced-ARM7 writes are verified in emulation, not on a cart.
-
-The diagnostic `make TRACE=1` and private Pico `RETAIL_PREVIEW=1` and
-`RETAIL_SAVE=1` builds stay separate from the public driver.
 
 See [benchmark results](bench/README.md#direct-write-hardware-results)
 and [porting notes](PORTING.md) for host and loader integration.

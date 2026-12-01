@@ -32,42 +32,14 @@ are shared by the page code and the FTL.
 [GBATEK Slot-1 registers](https://problemkaputt.de/gbatek.htm#dscartridgeioports) ·
 [BlocksDS ARM7 guide](https://blocksds.skylyrac.net/docs/guides/dldi_arm7/)
 
-## Building a portable control in DS-Homebrew/DLDI
+## Integrating with DS-Homebrew/DLDI
 
-The callback names and `dldi_header.h` match the common BlocksDS header.
-To try a local integration in a checkout of DS-Homebrew/DLDI, run the
-following from this repository's `n-card/blocksds` directory. Set
-`archive` to the path of a checkout that does not already have an NRIO
-platform directory.
-
-```sh
-platform="$archive/blocksds/source/platform/nrio"
-mkdir "$platform"
-cp -r source/nrio.h source/card source/dldi source/ftl source/nand source/system "$platform/"
-mv "$platform/dldi/dldi_header.h" "$platform/"
-mv "$platform/system/divide.S" "$platform/system/divide.s"
-rm "$platform/dldi/header.S" "$platform/card/fifo.c"
-make -C "$archive/blocksds" PLATFORM=nrio
-```
-
-The common build supplies its own DLDI header. This recipe builds the
-portable Thumb control path, not Direct Write. To integrate the tuned path,
-keep `fifo.c`, define `NRIO_FAST_IO`, compile `bus.c` and `fifo.c` as ARMv4T
-ARM rather than Thumb, and keep the interworking veneers position
-independent. Run the relocation, size, and hardware checks for that build.
+Use its common BlocksDS DLDI header in place of `source/dldi/header.S`.
+Keep the command and FIFO code (`bus.c` and `fifo.c`) compiled as ARMv4T
+ARM and the remaining C as Thumb. Link with position-independent
+interworking veneers and check relocation, BSS size, and hardware
+behavior when changing the build.
 [DS-Homebrew BlocksDS drivers](https://github.com/DS-Homebrew/DLDI/tree/master/blocksds)
-
-## Pico Loader
-
-Use the ordinary 16 KiB DLDI for the launcher and homebrew filesystem path.
-Pico Loader's ARM7 filesystem code copies and relocates an incoming driver,
-and its DLDI class patches the target app's reserved slot. Standard
-filesystem support does not provide retail ROM mapping or save patching.
-The N-Card fork's `RETAIL_SAVE=1` build is a separate artifact for that
-backend. Its `NRMP` and `NRSP` records are private, not extensions that
-general DLDI consumers should read. Keep both integration paths separate.
-[Pico Loader ARM7 DLDI transport](https://github.com/LNH-team/pico-loader/blob/develop/arm7/source/fat/dldi.cpp) ·
-[Pico Loader patching code](https://github.com/LNH-team/pico-loader/blob/develop/arm7/source/loader/DldiDriver.cpp)
 
 ## Open checks
 
@@ -90,9 +62,7 @@ general DLDI consumers should read. Keep both integration paths separate.
 The default build matches the Direct Write driver used for the hardware
 benchmark byte for byte. Host tests exercise the relocated callbacks on
 an ARMv4T CPU model at two addresses. The SDK demo dispatch test checks
-Auto, ARM7, and ARM9 selection. Pico Loader's upstream patcher was
-tested separately with an earlier portable driver. These checks do not
-prove retail boot or Direct Write's save behavior on a real Pico setup.
+Auto, ARM7, and ARM9 selection.
 
 Thanks to lifehackerhansol for reviewing the build and pushing for normal
 sections and BSS, and Apache Thunder for the hardware comparisons.

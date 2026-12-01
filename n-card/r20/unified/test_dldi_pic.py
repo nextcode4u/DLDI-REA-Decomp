@@ -8,7 +8,7 @@ import subprocess
 import sys
 
 
-def check(elf, features=None, private=False):
+def check(elf, features=None):
     image = elf.with_suffix(".dldi").read_bytes()
     base, data_end, *_, bss, bss_end = struct.unpack_from("<8I", image, 0x40)
     if features is not None:
@@ -23,14 +23,6 @@ def check(elf, features=None, private=False):
     output = subprocess.check_output([os.getenv("READELF", "readelf"), "-rW", elf],
                                      text=True)
     header_words = []
-    # The private extensions store function offsets, not absolute pointers.
-    private_offsets = {}
-    if private:
-        assert image[0x80:0x88] == b"NRMP\x01\x00\x00\x00"
-        private_offsets[0x88] = "nrio_committed_nand_address"
-        if image[0x8c:0x90] == b"NRSP":
-            assert image[0x8c:0x94] == b"NRSP\x01\x00\x00\x00"
-            private_offsets[0x94] = "nrio_retail_save_geometry"
     section = ""
     for line in output.splitlines():
         match = re.match(r"Relocation section '\.rel(\.[^']+)'", line)
@@ -48,13 +40,8 @@ def check(elf, features=None, private=False):
                 else:
                     assert fields[2] == "R_ARM_ABS32", line
                     header_words.append(offset)
-            elif section == ".crt0" and (offset := int(fields[0], 16) - base) in private_offsets:
-                assert fields[2] == "R_ARM_ABS32" and fields[4] == private_offsets.pop(offset), line
-                stored, = struct.unpack_from("<I", image, offset)
-                assert stored == int(fields[3], 16) - base
             else:
                 assert fields[2] in relative, line
-    assert not private_offsets
     assert sorted(header_words) == [*range(0x40, 0x60, 4), *range(0x68, 0x80, 4)]
 
     # Linker-generated veneers may contain literals without ELF relocations.
@@ -65,5 +52,4 @@ def check(elf, features=None, private=False):
 
 
 if __name__ == "__main__":
-    check(Path(sys.argv[1]), int(sys.argv[2], 0) if len(sys.argv) > 2 else None,
-          private="--private" in sys.argv[3:])
+    check(Path(sys.argv[1]), int(sys.argv[2], 0) if len(sys.argv) > 2 else None)

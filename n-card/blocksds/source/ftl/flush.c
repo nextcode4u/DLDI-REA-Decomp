@@ -1,9 +1,7 @@
 #include "state.h"
 #include "ftl.h"
 #include "mapping.h"
-#ifdef NRIO_FAST_IO
 #include "zone_math.h"
-#endif
 #include "../nand/page.h"
 void nrio_commit_pending_block(void)
 {
@@ -119,15 +117,9 @@ u32 nrio_sector_nand_address(u32 offset)
     sector += nrio_sector_base;
     u32 page = sector >> 2;
     u8 page_in_block_mask = nrio_page_in_block_mask;
-#ifdef NRIO_FAST_IO
     u32 block = page >> nrio_sectors_per_block_shift;
     u16 zone = nrio_zone_for_block(block);
     u8 block_in_zone = nrio_block_in_zone(block, zone);
-#else
-    u32 block = page / nrio_pages_per_block;
-    u16 zone = block / 62;
-    u8 block_in_zone = block % 62;
-#endif
     if (zone != nrio_current_zone) {
         nrio_current_zone = zone;
         nrio_load_zone();
