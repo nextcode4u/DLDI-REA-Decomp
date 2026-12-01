@@ -1,12 +1,7 @@
 #include "state.h"
-
-extern void nrio_set_nand_address(u32 address);
-extern void nrio_select_physical_page(u32 block, u32 page);
-extern unsigned nrio_decode_nand_status(void);
-
-extern void nrio_page_operation(u32 operation);
-
-NRIO_ROUTINE(164c) void nrio_set_spare_markers(void)
+#include "mapping.h"
+#include "../nand/page.h"
+void nrio_set_spare_markers(void)
 {
     u8 *spare = nrio_spare;
     u8 marker = spare[11];
@@ -18,22 +13,22 @@ NRIO_ROUTINE(164c) void nrio_set_spare_markers(void)
     ((volatile u8 *)spare)[15] = marker;
 }
 
-NRIO_ROUTINE(1e68) unsigned nrio_write_page_marker(u32 page)
+unsigned nrio_write_page_marker(u32 page)
 {
     nrio_spare[11] = nrio_pending_logical_block;
     nrio_select_physical_page(nrio_pending_physical_block, page);
     nrio_set_spare_markers();
-    nrio_page_operation(8);
+    nrio_page_operation(NRIO_PAGE_WRITE_MARKER_PAGE);
     return nrio_decode_nand_status();
 }
 
-NRIO_ROUTINE(20c8) u32 nrio_retry_block_erase(u32 block)
+u32 nrio_retry_block_erase(u32 block)
 {
     u8 attempts = 2;
     u32 status;
     do {
         nrio_select_physical_page(block, 0);
-        nrio_page_operation(7);
+        nrio_page_operation(NRIO_PAGE_ERASE_BLOCK);
         status = nrio_decode_nand_status();
         --attempts;
         if (status == 0) {
@@ -50,7 +45,7 @@ static inline void repair_block_marker(void)
     }
 }
 
-NRIO_ROUTINE(1694) u8 nrio_check_spare_markers(void)
+u8 nrio_check_spare_markers(void)
 {
     if (nrio_spare[0] == 0xff && nrio_spare[2] == 0xff) {
         repair_block_marker();
@@ -87,14 +82,14 @@ NRIO_ROUTINE(1694) u8 nrio_check_spare_markers(void)
     return 0;
 }
 
-NRIO_ROUTINE(1cb8) void nrio_load_physical_block_table(void)
+void nrio_load_physical_block_table(void)
 {
     nrio_set_nand_address(nrio_block_table_address + ((nrio_current_zone >> 4) << 11));
-    nrio_page_operation(1);
+    nrio_page_operation(NRIO_PAGE_READ_SPARE);
     if (nrio_bus_fault) return;
     if (nrio_check_spare_markers() == 0 && nrio_spare[11] == 0xab) {
         nrio_sector_in_page = (nrio_current_zone & 15) >> 2;
-        nrio_page_operation(3);
+        nrio_page_operation(NRIO_PAGE_STAGE_SECTOR);
         if (nrio_bus_fault) return;
 
         u32 *blocks = nrio_physical_block_table;
@@ -126,19 +121,19 @@ bool nrio_reload_validated_table(void)
     return false;
 }
 
-NRIO_ROUTINE(2114) u8 nrio_classify_physical_block(u8 block)
+u8 nrio_classify_physical_block(u8 block)
 {
     u8 retry = 2;
     do {
         nrio_select_physical_page(block, 0);
-        nrio_page_operation(10);
+        nrio_page_operation(NRIO_PAGE_READ_PAGE_MARKER);
         if (nrio_bus_fault) return 0xfe;
         if (nrio_check_spare_markers() == 0xfe) {
             continue;
         }
         u8 first_marker = nrio_spare[11];
         nrio_select_physical_page(block, nrio_page_in_block_mask);
-        nrio_page_operation(10);
+        nrio_page_operation(NRIO_PAGE_READ_PAGE_MARKER);
         if (nrio_bus_fault) return 0xfe;
         if (nrio_check_spare_markers() == 0xfe) {
             continue;
@@ -148,6 +143,10 @@ NRIO_ROUTINE(2114) u8 nrio_classify_physical_block(u8 block)
             (last_marker >= 62 && last_marker != 0xff)) return 0xfe;
         if (first_marker == last_marker) {
             if (first_marker != 0xff) {
+#ifdef NRIO_RETAIL_PREVIEW
+                if (nrio_logical_block_map[first_marker] != 0xff)
+                    nrio_preview_ambiguous = true;
+#endif
                 nrio_logical_block_map[first_marker] = block;
                 return 0;
             }
@@ -160,6 +159,9 @@ NRIO_ROUTINE(2114) u8 nrio_classify_physical_block(u8 block)
                 nrio_pending_physical_block = block;
                 return 0xfa;
             }
+#ifdef NRIO_RETAIL_PREVIEW
+            nrio_preview_ambiguous = true;
+#endif
             /* A read-only mount must not clean up duplicate pending blocks. */
             return 0xfe;
         }

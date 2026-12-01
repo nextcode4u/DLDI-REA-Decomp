@@ -1,9 +1,7 @@
 #ifndef NRIO_GEOMETRY_H
 #define NRIO_GEOMETRY_H
 
-#ifndef ARM9
 #include <stdbool.h>
-#endif
 #include <stdint.h>
 
 struct nrio_geometry {

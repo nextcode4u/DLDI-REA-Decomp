@@ -1,10 +1,7 @@
 #include "../ftl/state.h"
+#include "bus.h"
 #include "nand_ecc.h"
-
-extern void nrio_send_nand_command(u32 command);
-extern void nrio_command_55(u32 pages);
-extern void nrio_command_52(u32 column);
-extern void nrio_wait_nand(void);
+#include "fifo.h"
 
 #define WAIT_FOR_WRITE_WORD() do { if (!nrio_wait_card_data()) return; } while (0)
 
@@ -26,7 +23,7 @@ static inline u32 load_word(const u8 **address)
     return word;
 }
 
-NRIO_ROUTINE(0a5c) void nrio_read_nand_sector_with_ecc(u8 *buffer, u32 sector, u8 *ecc)
+void nrio_read_nand_sector_with_ecc(u8 *buffer, u32 sector, u8 *ecc)
 {
     nrio_send_nand_command(0x05);
     nrio_command_52(sector << 9);
@@ -36,6 +33,9 @@ NRIO_ROUTINE(0a5c) void nrio_read_nand_sector_with_ecc(u8 *buffer, u32 sector, u
     REG_CARD_COMMAND[1] = 0;
     REG_ROMCTRL = 0xa1000000;
 
+#ifdef NRIO_FAST_IO
+    if (nrio_fifo_read((u32 *)buffer)) nrio_fifo_ecc(buffer, ecc);
+#else
     u32 all = 0, bit0 = 0, bit1 = 0, bit2 = 0, row = 0;
     bool odd = false;
     u32 *output = (u32 *)(buffer + ((u32)buffer & 3));
@@ -69,9 +69,10 @@ NRIO_ROUTINE(0a5c) void nrio_read_nand_sector_with_ecc(u8 *buffer, u32 sector, u
     }
     if (!nrio_wait_card_idle()) return;
     finish_ecc(ecc, all, bit0, bit1, bit2, row, odd);
+#endif
 }
 
-NRIO_ROUTINE(0dc8) void nrio_write_nand_sector_with_ecc(const u8 *buffer, u32 sector, u8 *ecc)
+void nrio_write_nand_sector_with_ecc(const u8 *buffer, u32 sector, u8 *ecc)
 {
     if ((nrio_nand_address & 0xfffc0000u) == 0) {
         return;
@@ -88,6 +89,9 @@ NRIO_ROUTINE(0dc8) void nrio_write_nand_sector_with_ecc(const u8 *buffer, u32 se
     REG_CARD_COMMAND[7] = *input++;
     REG_ROMCTRL = 0xe1000008;
 
+#ifdef NRIO_FAST_IO
+    if (nrio_fifo_write(buffer)) nrio_fifo_ecc(buffer, ecc);
+#else
     u32 word = load_word(&input);
     const u32 *source = (const u32 *)(buffer + ((u32)buffer & 3));
     u32 all = 0, bit0 = 0, bit1 = 0, bit2 = 0, row = 0;
@@ -138,4 +142,5 @@ NRIO_ROUTINE(0dc8) void nrio_write_nand_sector_with_ecc(const u8 *buffer, u32 se
     }
     if (!nrio_wait_card_idle()) return;
     finish_ecc(ecc, all, bit0, bit1, bit2, row, odd);
+#endif
 }

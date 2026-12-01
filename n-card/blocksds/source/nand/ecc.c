@@ -1,8 +1,6 @@
 #include "../nrio.h"
-
-extern u8 nrio_count_bits(u32 value);
-
-NRIO_ROUTINE(13f8) int nrio_correct_ecc(const u8 *expected, const u8 *actual, u8 *data)
+#include "page.h"
+int nrio_correct_ecc(const u8 *expected, const u8 *actual, u8 *data)
 {
     u8 low = expected[0] ^ actual[0];
     u8 high = expected[1] ^ actual[1];
@@ -16,7 +14,7 @@ NRIO_ROUTINE(13f8) int nrio_correct_ecc(const u8 *expected, const u8 *actual, u8
         ((high ^ (high >> 1)) & 0x55) == 0x55 &&
         ((bit ^ (bit >> 1)) & 0x55) == 0x55) {
         u32 byte_index = high;
-        /* Keep narrowing separate so GCC 4.1.1 reuses the high-byte register. */
+        /* Decode the data byte index from the interleaved parity bits. */
         __asm__ ("" : "+r"(byte_index));
         byte_index &= 0x80;
         u32 bit_index = 0;

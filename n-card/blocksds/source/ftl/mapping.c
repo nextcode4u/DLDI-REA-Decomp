@@ -1,17 +1,13 @@
 #include "state.h"
-
-extern void nrio_select_physical_page(u32 block, u32 page);
-extern void nrio_page_operation(u32 operation);
-extern u8 nrio_check_spare_markers(void);
-extern void nrio_clear_block_map(void);
-extern void nrio_load_physical_block_table(void);
-extern u8 nrio_classify_physical_block(u8 block);
-extern u8 nrio_find_free_block(void);
-
+#include "mapping.h"
+#ifdef NRIO_FAST_IO
+#include "zone_math.h"
+#endif
+#include "../nand/page.h"
 /* Zone zero has a dedicated set of tables. Two other zones share the remaining
  * caches. Preserve each cached zone's pending write before switching tables.
  */
-NRIO_ROUTINE(2228) void nrio_load_zone(void)
+void nrio_load_zone(void)
 {
     u8 *table;
     u8 valid_pages;
@@ -56,7 +52,7 @@ NRIO_ROUTINE(2228) void nrio_load_zone(void)
         page = 0;
         do {
             nrio_select_physical_page(nrio_pending_physical_block, page);
-            nrio_page_operation(10);
+            nrio_page_operation(NRIO_PAGE_READ_PAGE_MARKER);
             spare_status = nrio_check_spare_markers();
             valid_pages = page + 1;
             if (spare_status != 0) {
@@ -208,7 +204,7 @@ scan_new_zone:
         page = 0;
         do {
             nrio_select_physical_page(nrio_pending_physical_block, page);
-            nrio_page_operation(10);
+            nrio_page_operation(NRIO_PAGE_READ_PAGE_MARKER);
             spare_status = nrio_check_spare_markers();
             valid_pages = page + 1;
             if (spare_status != 0) {
@@ -225,7 +221,7 @@ scan_new_zone:
 /* A new request sets the logical address. Sequential reads advance the cursor.
  * The labels preserve the original branch layout under GCC 4.1.1.
  */
-NRIO_ROUTINE(3874) u32 nrio_read_sector_with_ecc_mapping(void)
+u32 nrio_read_sector_with_ecc_mapping(void)
 {
     if (nrio_new_sector_request == 0) {
         goto advance;
@@ -236,8 +232,13 @@ NRIO_ROUTINE(3874) u32 nrio_read_sector_with_ecc_mapping(void)
     nrio_sector_in_current_page = sector & 3;
     nrio_page_in_current_block = page & nrio_page_in_block_mask;
     nrio_logical_block_index = page >> nrio_sectors_per_block_shift;
+#ifdef NRIO_FAST_IO
+    nrio_zone_index = nrio_zone_for_block(nrio_logical_block_index);
+    nrio_block_in_current_zone = nrio_block_in_zone(nrio_logical_block_index, nrio_zone_index);
+#else
     nrio_block_in_current_zone = nrio_logical_block_index % 62;
     nrio_zone_index = nrio_logical_block_index / 62;
+#endif
     if (nrio_current_zone != nrio_zone_index) {
         nrio_current_zone = nrio_zone_index;
         nrio_load_zone();
@@ -258,14 +259,14 @@ map_page:
     }
     nrio_select_physical_page(nrio_physical_block_cursor, nrio_page_in_current_block);
 load_spare:
-    nrio_page_operation(1);
+    nrio_page_operation(NRIO_PAGE_READ_SPARE);
     nrio_check_spare_markers();
 read_sector:
     --nrio_sector_count;
     nrio_new_sector_request = 0;
     nrio_sector_in_page = nrio_sector_in_current_page;
     nrio_sector_in_current_page = (nrio_sector_in_current_page + 1) & 3;
-    nrio_page_operation(2);
+    nrio_page_operation(NRIO_PAGE_READ_SECTOR_ECC);
     return 0;
 
 advance:
@@ -293,7 +294,11 @@ pending:
     nrio_select_physical_page(nrio_old_physical_block, nrio_page_in_current_block);
     goto load_spare;
 advance_block:
+#ifdef NRIO_FAST_IO
+    nrio_block_in_current_zone = nrio_next_block_in_zone(nrio_block_in_current_zone);
+#else
     nrio_block_in_current_zone = (u8)(nrio_block_in_current_zone + 1) % 62u;
+#endif
     if (__builtin_expect(nrio_block_in_current_zone != 0, 0)) {
         goto map_page;
     }

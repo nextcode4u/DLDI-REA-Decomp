@@ -35,14 +35,14 @@ extern u8 nrio_new_sector_request;
 extern u32 nrio_sector_count;
 extern u32 nrio_zone_map_fingerprints[256];
 extern u32 nrio_bus_fault;
-bool nrio_wait_card_data(void);
-bool nrio_wait_card_idle(void);
+#ifdef NRIO_RETAIL_PREVIEW
+extern bool nrio_preview_ambiguous;
+#endif
 static inline void nrio_latch_bus_fault(void)
 {
     nrio_bus_fault = 1;
     nrio_sector_capacity = 0;
 }
-bool nrio_reload_validated_table(void);
 static inline u32 nrio_map_fingerprint(const u32 *map)
 {
     u32 hash = 2166136261u;

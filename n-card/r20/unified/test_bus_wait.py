@@ -4,6 +4,8 @@ import ctypes as c
 import struct
 import sys
 
+from unicorn import UC_HOOK_CODE
+
 from test_format_roundtrip import Driver, BUFFER, formatted_nand
 
 CTRL = 0x040001A4
@@ -15,18 +17,20 @@ READY = 1 << 23
 
 def test(elf, library):
     nand, report, base = formatted_nand(library, 128, 0x40000)
-    arm = Driver(elf, nand, library, 0x2500F1EC, base, 128)
+    arm = Driver(elf, nand, library, 0x2500F1EC, base, 128, armv4t=True)
     u = arm.cpu
     transfer = 0
     words = 0
-    cut_read = nand_busy = False
+    cut_read = nand_busy = bulk_stuck = False
     write_words = 128
     spare_stop = 0
     spare_frames = 0
     ready_delay = 0
+    inter_word_delay = 0
     ready_wait = 0
     nand_wait = 0
     stuck = True
+    read_payload = (0x12345678,) * 128
     commands = []
     stream = []
     io_regs = bytearray(0x1000)
@@ -40,7 +44,7 @@ def test(elf, library):
         start = CMD - 0x04000000
         frame = bytes(io_regs[start:start+8])
         commands.append(frame)
-        ready_wait = ready_delay if transfer == 0xe1000008 else 0
+        ready_wait = ready_delay if transfer in (0xa1000000, 0xe1000008) else 0
         if transfer == 0xa1000000:
             words = 5 if cut_read else 128
         elif transfer == 0xe1000008:
@@ -54,6 +58,8 @@ def test(elf, library):
     def io_read(uc, offset, size, state):
         nonlocal ready_wait
         if offset == CTRL - 0x04000000:
+            if bulk_stuck and transfer in (0xa1000000, 0xe1000008):
+                return BUSY
             if ready_wait:
                 ready_wait -= 1
                 return BUSY
@@ -61,11 +67,12 @@ def test(elf, library):
         return int.from_bytes(io_regs[offset:offset+size], "little")
 
     def data_read(uc, offset, size, state):
-        nonlocal words, nand_wait
+        nonlocal words, nand_wait, ready_wait
         assert offset == DATA - 0x04100000 and size == 4 and words > 0
         words -= 1
         if transfer == 0xa1000000:
-            return 0x12345678
+            ready_wait = inter_word_delay if words else 0
+            return read_payload[(5 if cut_read else 128) - words - 1]
         if commands[-1][0] == 0xc2 and (nand_busy or nand_wait):
             if nand_wait:
                 nand_wait -= 1
@@ -73,10 +80,11 @@ def test(elf, library):
         return 0x80808080
 
     def data_write(uc, offset, size, value, state):
-        nonlocal words
+        nonlocal words, ready_wait
         assert offset == DATA - 0x04100000 and size == 4 and words > 0
         stream.append(value)
         words -= 1
+        ready_wait = inter_word_delay if words else 0
 
     u.mmio_map(0x04000000, 0x1000, io_read, None, io_write, None)
     u.mmio_map(0x04100000, 0x1000, data_read, None, data_write, None)
@@ -126,6 +134,7 @@ def test(elf, library):
     payload = bytes((i * 29 + (i >> 3)) & 255 for i in range(512))
     u.mem_write(BUFFER, payload + b"\xff" * 8)
     ready_delay = 7
+    inter_word_delay = 2
     commands.clear()
     stream.clear()
     arm.call("nrio_write_nand_sector_with_ecc", BUFFER, 0, ecc)
@@ -134,6 +143,113 @@ def test(elf, library):
     assert b"".join(struct.pack("<I", word) for word in stream) == payload[1:] + b"\xff"
     assert bytes(u.mem_read(ecc, 3)) == arm.ecc(payload)
     ready_delay = 0
+
+    # Execute the real read-with-ECC path too, not the simulated flash hook.
+    # Count instructions with ready FIFO data. This measures CPU work in the
+    # test model, not the wait states or throughput of a physical cartridge.
+    u.hook_del(arm.hooks.pop("nrio_read_nand_sector_with_ecc"))
+    cut_read = False
+    read_payload = struct.unpack("<128I", payload)
+    u.mem_write(BUFFER - 4, b"left" + bytes(512) + b"rght")
+    ready_delay = 7
+    arm.call("nrio_read_nand_sector_with_ecc", BUFFER, 0, ecc)
+    assert not arm.word("nrio_bus_fault")
+    assert bytes(u.mem_read(BUFFER - 4, 520)) == b"left" + payload + b"rght"
+    assert bytes(u.mem_read(ecc, 3)) == arm.ecc(payload)
+    ready_delay = 0
+    inter_word_delay = 0
+
+    for fn, args in (
+        ("nrio_read_nand_sector", (BUFFER, 0)),
+        ("nrio_read_nand_sector_with_ecc", (BUFFER, 0, ecc)),
+        ("nrio_write_nand_sector_with_ecc", (BUFFER, 0, ecc)),
+    ):
+        ticks = 0
+
+        def count_instruction(*_):
+            nonlocal ticks
+            ticks += 1
+
+        hook = u.hook_add(UC_HOOK_CODE, count_instruction)
+        try:
+            arm.call(fn, *args)
+        finally:
+            u.hook_del(hook)
+        assert not arm.word("nrio_bus_fault")
+        print(f"{fn}: {ticks} instructions for a ready FIFO sector")
+
+    # The ARM FIFO build uses exactly 512 source bytes. Put them at the
+    # end of the mapped buffer, with inaccessible memory after the sector.
+    if "nrio_fifo_write" in arm.symbols:
+        from test_format_roundtrip import STOP
+        tail = STOP + 0x30000 - 512
+        u.mem_write(tail, payload)
+        stream.clear()
+        arm.call("nrio_write_nand_sector_with_ecc", tail, 0, ecc)
+        assert not arm.word("nrio_bus_fault")
+        assert b"".join(struct.pack("<I", word) for word in stream) == payload[1:] + b"\xff"
+        assert bytes(u.mem_read(ecc, 3)) == arm.ecc(payload)
+        # Raw writes can take an unaligned buffer as well.
+        u.mem_write(BUFFER + 1, payload)
+        stream.clear()
+        arm.call("nrio_write_nand_sector_raw", BUFFER + 1, 0)
+        assert not arm.word("nrio_bus_fault")
+        assert b"".join(struct.pack("<I", word) for word in stream) == payload[1:] + b"\xff"
+
+    if "nrio_fifo_write" in arm.symbols:
+        # Unlike an early BUSY clear, this must run the bulk poll budget out.
+        bulk_stuck = True
+        u.mem_write(ecc, b"xxx")
+        arm.call("nrio_read_nand_sector_with_ecc", BUFFER, 0, ecc, limit=24000000)
+        assert arm.word("nrio_bus_fault") and not arm.word("nrio_sector_capacity")
+        assert bytes(u.mem_read(ecc, 3)) == b"xxx"
+        bulk_stuck = False
+        transfer = 0
+
+    arm.hook("nrio_read_nand_sector_with_ecc", lambda: arm.read_sector(ecc=True))
+
+    if "--check-fifo-ecc" in sys.argv:
+        # ECC is affine over XOR. The zero vector plus all single-bit
+        # vectors exercise each parity contribution independently.
+        from random import Random
+        rng = Random(0)
+        vectors = [bytes(512), b"\xff" * 512]
+        vectors.extend((1 << i).to_bytes(512, "little") for i in range(4096))
+        vectors.extend(rng.randbytes(512) for _ in range(64))
+        for data in vectors:
+            u.mem_write(BUFFER, data)
+            arm.call("nrio_fifo_ecc", BUFFER, ecc)
+            assert bytes(u.mem_read(ecc, 3)) == arm.ecc(data)
+        print(f"ARM FIFO ECC matches the reference for all {len(vectors)} vectors.")
+
+    if "--direct-aligned-write" in sys.argv:
+        # Exercise the public callback, not just the inner FIFO. Assert
+        # aligned input really reaches the FIFO without the bounce copy.
+        from test_format_roundtrip import STOP
+        tail = STOP + 0x30000 - 512
+        buffers = []
+        fn = arm.addr("nrio_write_nand_sector_with_ecc") & ~1
+        def record_buffer(*_):
+            buffers.append((arm.arg(0), len(stream), len(commands)))
+
+        observe = u.hook_add(UC_HOOK_CODE, record_buffer, begin=fn, end=fn)
+        try:
+            for source, expected in ((tail, tail), (BUFFER + 1, arm.addr("nrio_scratch"))):
+                assert arm.call("nrio_startup")
+                u.mem_write(source, payload)
+                stream.clear()
+                commands.clear()
+                buffers.clear()
+                assert arm.call("nrio_write_sectors", 0, 1, source)
+                matches = [(data_at, cmd_at) for addr, data_at, cmd_at in buffers if addr == expected]
+                assert len(matches) == 1
+                data_at, cmd_at = matches[0]
+                frame = next(cmd for cmd in commands[cmd_at:] if cmd[0] == 0xd3)
+                assert frame[7] == payload[0]
+                words_sent = stream[data_at:data_at+128]
+                assert struct.pack("<128I", *words_sent) == payload[1:] + b"\xff"
+        finally:
+            u.hook_del(observe)
 
     # Aborting at the first or last word is still a short transfer and must
     # prevent a later attempt to issue program-confirm for that page.
@@ -153,6 +269,28 @@ def test(elf, library):
     write_words = 128
     assert arm.call("nrio_startup")
     arm.call("nrio_set_nand_address", base)
+
+    # The spare read arms 16 one-word transactions after page setup.
+    # Count the real path without losing the simulator hook for remount.
+    u.hook_del(arm.hooks.pop("nrio_read_nand_spare"))
+    commands.clear()
+    spare_ticks = [0]
+
+    def count_spare(*_):
+        spare_ticks[0] += 1
+
+    hook = u.hook_add(UC_HOOK_CODE, count_spare)
+    arm.call("nrio_read_nand_spare", BUFFER)
+    u.hook_del(hook)
+    assert not arm.word("nrio_bus_fault")
+    assert bytes(u.mem_read(BUFFER, 64)) == struct.pack("<I", 0x80808080) * 16
+    assert [frame[0] for frame in commands] == [0xd1, 0xd1, 0xd1, 0xc2] + [0xd0] * 16
+    assert [frame[:3] for frame in commands[:3]] == [
+        bytes((0xd1, 0x61, 0x00)), bytes((0xd1, 0x55, 0x00)),
+        bytes((0xd1, 0x61, 0x30)),
+    ]
+    print(f"nrio_read_nand_spare: {spare_ticks[0]} instructions for ready replies")
+    arm.hook("nrio_read_nand_spare", arm.read_spare)
 
     # Exercise the real page-finalize path. The round-trip harness mocks
     # it, so it would miss a compiler clobbering the spare cursor in LR.

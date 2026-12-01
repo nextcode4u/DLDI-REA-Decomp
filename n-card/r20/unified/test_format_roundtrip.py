@@ -15,7 +15,7 @@ import tempfile
 from unicorn import Uc, UC_ARCH_ARM, UC_MODE_ARM, UC_HOOK_CODE
 from unicorn.arm_const import (
     UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_LR,
-    UC_ARM_REG_SP, UC_ARM_REG_PC,
+    UC_ARM_REG_SP, UC_ARM_REG_PC, UC_CPU_ARM_TI925T,
 )
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "research" / "udisk"))
@@ -29,7 +29,7 @@ BUFFER = 0x02310000
 
 
 class Driver:
-    def __init__(self, elf, nand, library, nand_id, data_base, erase_pages, *, load_address=BASE):
+    def __init__(self, elf, nand, library, nand_id, data_base, erase_pages, *, load_address=BASE, armv4t=False):
         self.nand, self.library = nand, library
         self.data_base, self.erase_pages, self.nand_id = data_base, erase_pages, nand_id
         image = bytearray(elf.with_suffix(".dldi").read_bytes())
@@ -40,8 +40,15 @@ class Driver:
                         for line in symbols.splitlines()
                         if len(fields := line.split()) == 8
                         and fields[0][:-1].isdigit() and fields[6] != "UND"}
+        # Exercise the binary's public ABI through its actual callback
+        # slots. The lookup keys also work with the historical r20 driver.
+        callbacks = ("nrio_startup", "nrio_is_inserted", "nrio_read_sectors",
+                     "nrio_write_sectors", "nrio_clear_status", "nrio_shutdown")
+        self.symbols.update(zip(callbacks, struct.unpack_from("<6I", image, 0x68)))
         base, data_end, glue, glue_end, got, got_end, bss, bss_end = struct.unpack_from("<8I", image, 0x40)
-        assert image[0x60:0x68] == b"NRIO\x23\x00\x00\x00"
+        assert image[0x60:0x64] == b"NRIO"
+        features, = struct.unpack_from("<I", image, 0x64)
+        assert features in (0x23, 0x123), hex(features)
         allocation = 1 << image[13]
         assert bss_end - base <= allocation <= 0x8000 and len(image) <= allocation
         self.delta = load_address - base
@@ -56,6 +63,10 @@ class Driver:
         if fix & 8:
             image[bss - base:bss_end - base] = bytes(bss_end - bss)
         self.cpu = Uc(UC_ARCH_ARM, UC_MODE_ARM)
+        if armv4t:
+            # Unicorn has no ARM7TDMI model. TI925T implements the same
+            # ARMv4T instruction set, not the NDS-specific bus timing.
+            self.cpu.ctl_set_cpu_model(UC_CPU_ARM_TI925T)
         self.cpu.mem_map(load_address, 0x8000)
         self.cpu.mem_map(STOP, 0x30000)
         self.cpu.mem_write(load_address, bytes(image))
@@ -310,6 +321,13 @@ def roundtrip(elf, lib, pages, full):
         assert dldi.read(crossing, 4) == probe
         assert dldi.read(far, 1) == probe[:SECTOR]
         assert not dldi.call("nrio_write_sectors", far, 2, BUFFER)
+        assert dldi.call("nrio_shutdown")
+
+        # Reopen without relocating or clearing BSS through the patcher.
+        # The previous session used caches in several different zones.
+        assert dldi.call("nrio_startup")
+        assert dldi.read(crossing, 4, alignment=1) == probe
+        assert dldi.read(far, 1) == probe[:SECTOR]
         assert dldi.call("nrio_shutdown")
 
         fresh = Driver(elf, nand, lib, nand_id, base, pages)

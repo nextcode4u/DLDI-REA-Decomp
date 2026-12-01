@@ -1,13 +1,11 @@
 #include "state.h"
-
-extern u32 nrio_retry_block_erase(u32 block);
-extern u32 nrio_copy_nand_pages(u8 source, u8 destination, u8 first_page, u8 end_page);
-extern unsigned nrio_write_page_marker(u32 page);
-extern u8 nrio_allocate_free_block(void);
-extern u8 nrio_find_free_block(void);
-extern void nrio_load_zone(void);
-
-NRIO_ROUTINE(1888) void nrio_commit_pending_block(void)
+#include "ftl.h"
+#include "mapping.h"
+#ifdef NRIO_FAST_IO
+#include "zone_math.h"
+#endif
+#include "../nand/page.h"
+void nrio_commit_pending_block(void)
 {
     nrio_free_block_table[nrio_pending_physical_block] = 0;
     nrio_logical_block_map[nrio_pending_logical_block] = nrio_pending_physical_block;
@@ -17,7 +15,7 @@ NRIO_ROUTINE(1888) void nrio_commit_pending_block(void)
     nrio_pending_page_count = 0;
 }
 
-NRIO_ROUTINE(3bb8) u32 nrio_release_block(u8 block)
+u32 nrio_release_block(u8 block)
 {
     if (block == 0xff) {
         return 0;
@@ -32,7 +30,7 @@ NRIO_ROUTINE(3bb8) u32 nrio_release_block(u8 block)
     return 0xfe;
 }
 
-NRIO_ROUTINE(3c30) u32 nrio_replace_pending_block(void)
+u32 nrio_replace_pending_block(void)
 {
     u8 remaining = 2;
     u32 result;
@@ -68,7 +66,7 @@ NRIO_ROUTINE(3c30) u32 nrio_replace_pending_block(void)
     return result;
 }
 
-NRIO_ROUTINE(3d28) u32 nrio_flush_block(void)
+u32 nrio_flush_block(void)
 {
     u8 remaining = 2;
     u32 status;
@@ -110,7 +108,7 @@ NRIO_ROUTINE(3d28) u32 nrio_flush_block(void)
     return 2;
 }
 
-NRIO_ROUTINE(3e5c) u32 nrio_sector_nand_address(u32 offset)
+u32 nrio_sector_nand_address(u32 offset)
 {
     u32 sector = offset >> 9;
     nrio_current_sector = sector;
@@ -121,9 +119,15 @@ NRIO_ROUTINE(3e5c) u32 nrio_sector_nand_address(u32 offset)
     sector += nrio_sector_base;
     u32 page = sector >> 2;
     u8 page_in_block_mask = nrio_page_in_block_mask;
+#ifdef NRIO_FAST_IO
+    u32 block = page >> nrio_sectors_per_block_shift;
+    u16 zone = nrio_zone_for_block(block);
+    u8 block_in_zone = nrio_block_in_zone(block, zone);
+#else
     u32 block = page / nrio_pages_per_block;
     u16 zone = block / 62;
     u8 block_in_zone = block % 62;
+#endif
     if (zone != nrio_current_zone) {
         nrio_current_zone = zone;
         nrio_load_zone();

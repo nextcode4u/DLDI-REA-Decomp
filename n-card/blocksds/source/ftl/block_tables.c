@@ -1,11 +1,8 @@
 #include "state.h"
-
-extern void nrio_page_operation(u32 operation);
-extern u8 nrio_check_spare_markers(void);
-extern void nrio_set_nand_address(u32 address);
-
-/* Keep the search, stride, and success paths in the original GCC layout. */
-NRIO_ROUTINE(1dc4) u32 nrio_find_block_table(void)
+#include "mapping.h"
+#include "../nand/page.h"
+/* The FTL map starts at a marked page in the reserved NAND window. */
+u32 nrio_find_block_table(void)
 {
     u32 address = nrio_block_table_address;
 
@@ -13,7 +10,7 @@ NRIO_ROUTINE(1dc4) u32 nrio_find_block_table(void)
 
 read_spare:
     nrio_set_nand_address(address);
-    nrio_page_operation(10);
+    nrio_page_operation(NRIO_PAGE_READ_PAGE_MARKER);
     if (nrio_bus_fault) return false;
     if (nrio_check_spare_markers() != 0 || nrio_spare[11] != 0xab) {
         goto next_block;
@@ -34,17 +31,6 @@ found:
     nrio_block_table_address = address;
     return true;
 }
-
-#define LOCAL __attribute__((visibility("hidden")))
-
-extern const char mftl_sectors[] LOCAL, mftl_spare[] LOCAL, mftl_blocktab[] LOCAL;
-extern const char mftl_freetab[] LOCAL, mftl_freeptr[] LOCAL;
-
-extern void nrio_require_word_alignment(u32 address, const char *message);
-extern void nrio_load_physical_block_table(void);
-extern void nrio_clear_block_map(void);
-extern void nrio_clear_free_table(void);
-extern void nrio_load_zone(void);
 
 /* Check distinctness globally in 4096-block windows using the sector
  * scratch buffer. Map reads use nrio_page_buffer instead, so the bitmap
@@ -79,14 +65,9 @@ static bool validate_block_table(u32 count, u32 blocks)
     return true;
 }
 
-NRIO_ROUTINE(31a8) int nrio_init_nand_geometry(u32 block_size, u16 blocks, u32 data_base, u32 mode)
+int nrio_init_nand_geometry(u32 block_size, u16 blocks, u32 data_base, u32 mode)
 {
     (void)mode;
-    nrio_require_word_alignment((u32)nrio_page_buffer, mftl_sectors);
-    nrio_require_word_alignment((u32)nrio_spare, mftl_spare);
-    nrio_require_word_alignment((u32)nrio_logical_block_map, mftl_blocktab);
-    nrio_require_word_alignment((u32)nrio_free_block_table, mftl_freetab);
-    nrio_require_word_alignment((u32)nrio_zone_free_cursor, mftl_freeptr);
 
     u8 pages_per_block = block_size >> 11;
     u8 pages_per_block_shift = (pages_per_block >> 6) + 5;

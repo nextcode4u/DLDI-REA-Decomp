@@ -21,7 +21,8 @@ def check(elf, lib, pages, nand_id, load_address):
     nand, report, base = formatted_nand(lib, pages, 0x40000)
 
     def new_driver(image):
-        dldi = Driver(elf, image, lib, nand_id, base, pages, load_address=load_address)
+        dldi = Driver(elf, image, lib, nand_id, base, pages, load_address=load_address,
+                      armv4t=(load_address == PICO_DLDI_ADDR))
         dldi.cpu.reg_write(UC_ARM_REG_SP, STACK - CALLER_RESERVE)
         lowest = STACK - CALLER_RESERVE
 

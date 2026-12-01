@@ -1,15 +1,13 @@
 #include "../ftl/state.h"
-
-extern bool nrio_ftl_write(u32 offset, const void *buffer, u32 size);
-extern void nrio_ftl_read(u32 offset, u32 buffer_address, u32 size);
+#include "../ftl/ftl.h"
+#include "iointerface.h"
 #include "../ftl/geometry.h"
-extern bool nrio_ftl_init(u32 mode);
 
 #ifdef NRIO_BENCH_TRACE
 #include "bench_trace.h"
 
 volatile struct nrio_bench_trace nrio_bench_trace
-    __attribute__((section(".nrio.bench_trace"), used)) = {
+    __attribute__((section(".crt0"), used)) = {
         .magic = NRIO_TRACE_MAGIC, .version = NRIO_TRACE_VERSION,
         .nand_status = NRIO_TRACE_NO_STATUS
     };
@@ -18,23 +16,23 @@ unsigned nrio_trace_nand_status;
 
 enum { SECTOR_SHIFT = 9 };
 
-NRIO_ROUTINE(1334) bool nrio_is_inserted(void)
+bool DLDI_IsInserted(void)
 {
     return true;
 }
 
-NRIO_ROUTINE(133c) bool nrio_clear_status(void)
+bool DLDI_ClearStatus(void)
 {
     return true;
 }
 
-NRIO_ROUTINE(1344) bool nrio_shutdown(void)
+bool DLDI_Shutdown(void)
 {
     nrio_sector_capacity = 0;
     return true;
 }
 
-NRIO_ROUTINE(134c) bool nrio_write_sectors(u32 sector, u32 count, const void *buffer)
+bool DLDI_WriteSectors(u32 sector, u32 count, const void *buffer)
 {
     u32 offset, bytes;
 #ifdef NRIO_BENCH_TRACE
@@ -63,13 +61,34 @@ NRIO_ROUTINE(134c) bool nrio_write_sectors(u32 sector, u32 count, const void *bu
         nrio_bench_trace.error = error;
     }
     return false;
+#elif defined(NRIO_RETAIL_SAVE)
+    if (!buffer || !nrio_byte_range(sector, count, nrio_sector_capacity, &offset, &bytes))
+        return false;
+    const u32 block_sectors = (u32)nrio_pages_per_block * 4;
+    if (!block_sectors) return false;
+    const u8 *next = buffer;
+    while (count) {
+        /* Do not let a pending write move into an inactive zone cache. */
+        u32 span = block_sectors - ((sector + nrio_sector_base) & (block_sectors - 1));
+        if (span > count) span = count;
+        const u32 size = span << SECTOR_SHIFT;
+        if (!nrio_ftl_write(offset, next, size) || nrio_flush_block() || nrio_bus_fault) {
+            nrio_latch_bus_fault();
+            return false;
+        }
+        next += size;
+        offset += size;
+        sector += span;
+        count -= span;
+    }
+    return true;
 #else
     return buffer && nrio_byte_range(sector, count, nrio_sector_capacity, &offset, &bytes) &&
            nrio_ftl_write(offset, buffer, bytes);
 #endif
 }
 
-NRIO_ROUTINE(1378) bool nrio_read_sectors(u32 sector, u32 count, void *buffer)
+bool DLDI_ReadSectors(u32 sector, u32 count, void *buffer)
 {
     u32 offset, bytes;
     if (!buffer || !nrio_byte_range(sector, count, nrio_sector_capacity, &offset, &bytes)) return false;
@@ -86,7 +105,25 @@ NRIO_ROUTINE(1378) bool nrio_read_sectors(u32 sector, u32 count, void *buffer)
     return nrio_sector_capacity != 0;
 }
 
-NRIO_ROUTINE(13a4) bool nrio_startup(void)
+extern u32 __bss_start[], __bss_end[];
+
+bool DLDI_Startup(void)
 {
+    // A fresh mount must not reuse mapping or pending-write state from
+    // an earlier session in the same process.
+    for (u32 *p = __bss_start; (uintptr_t)p < (uintptr_t)__bss_end; ++p)
+        *p = 0;
     return nrio_ftl_init(0);
 }
+
+#ifdef NRIO_RETAIL_SAVE
+/* NRSP v1: return logical sector bias, erase span, and accessible LBAs. */
+bool nrio_retail_save_geometry(u32 *geometry)
+{
+    if (!geometry || !nrio_sector_capacity || nrio_bus_fault) return false;
+    geometry[0] = nrio_sector_base;
+    geometry[1] = (u32)nrio_pages_per_block << 2;
+    geometry[2] = nrio_sector_capacity;
+    return true;
+}
+#endif

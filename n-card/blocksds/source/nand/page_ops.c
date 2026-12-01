@@ -1,41 +1,15 @@
 #include "../ftl/state.h"
-
-extern void nrio_read_nand_spare(u32 *output);
-extern void nrio_read_nand_sector(u32 *output, u32 sector);
-extern void nrio_write_nand_sector_raw(const u8 *input, u32 sector);
-extern void nrio_read_nand_sector_with_ecc(u8 *output, u32 sector, u8 *ecc);
-extern void nrio_write_nand_sector_with_ecc(const u8 *input, u32 sector, u8 *ecc);
-extern void nrio_finish_nand_write(const u32 *spare);
-extern void nrio_erase_nand_block(void);
-extern int nrio_correct_ecc(const u8 *expected, const u8 *actual, u8 *data);
-extern void nrio_select_physical_page(u32 block, u32 page);
-extern u8 nrio_check_spare_markers(void);
-extern void nrio_set_spare_markers(void);
-extern u32 nrio_decode_nand_status(void);
-
-enum {
-    NRIO_PAGE_READ_SPARE = 1,
-    NRIO_PAGE_READ_SECTOR_ECC = 2,
-    NRIO_PAGE_STAGE_SECTOR = 3,
-    NRIO_PAGE_PROGRAM_SPARE = 4,
-    NRIO_PAGE_WRITE_SECTOR_ECC = 5,
-    NRIO_PAGE_RESTORE_SECTOR = 6,
-    NRIO_PAGE_ERASE_BLOCK = 7,
-    NRIO_PAGE_WRITE_MARKER_PAGE = 8,
-    NRIO_PAGE_PAD_SECTOR = 9,
-    NRIO_PAGE_READ_PAGE_MARKER = 10,
-    NRIO_PAGE_READ_RAW_SECTOR = 11,
-};
-
+#include "page.h"
+#include "../card/bus.h"
+#include "../ftl/mapping.h"
 /* The translation layer reads this same page buffer as 16-bit metadata. */
 typedef u32 NandPageWord __attribute__((may_alias));
 
-NRIO_ROUTINE(195c) void nrio_page_operation(u32 operation)
+void nrio_page_operation(u32 operation)
 {
     u8 ecc[4];
     if (nrio_bus_fault) return;
 
-    /* Case order reproduces the original dispatcher layout under GCC 4.1.1. */
     switch (operation) {
     case NRIO_PAGE_STAGE_SECTOR:
         nrio_read_nand_sector_with_ecc((u8 *)nrio_page_buffer + nrio_sector_in_page * 512,
@@ -122,7 +96,7 @@ NRIO_ROUTINE(195c) void nrio_page_operation(u32 operation)
     }
 }
 
-NRIO_ROUTINE(1ec8) u32 nrio_copy_nand_pages(u8 source, u8 destination, u8 page, u8 end)
+u32 nrio_copy_nand_pages(u8 source, u8 destination, u8 page, u8 end)
 {
     if (source != 0xff && page < end) {
         do {

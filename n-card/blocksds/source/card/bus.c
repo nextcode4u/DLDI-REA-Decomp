@@ -1,4 +1,6 @@
 #include "../ftl/state.h"
+#include "bus.h"
+#include "fifo.h"
 
 enum { CARD_POLL_LIMIT = 1 << 20, NAND_READY_LIMIT = 8192 };
 
@@ -39,7 +41,7 @@ static inline u32 read_reply(void)
     return REG_CARD_DATA_RD;
 }
 
-NRIO_ROUTINE(013c) u32 nrio_card_probe(void)
+u32 nrio_card_probe(void)
 {
     REG_AUXSPICNTH = CARD_SPICNTH_ENABLE | CARD_SPICNTH_IRQ;
     REG_CARD_COMMAND[0] = 0x66;
@@ -47,7 +49,7 @@ NRIO_ROUTINE(013c) u32 nrio_card_probe(void)
     return read_reply();
 }
 
-NRIO_ROUTINE(0180) u32 nrio_command_b7(u32 address)
+u32 nrio_command_b7(u32 address)
 {
     REG_AUXSPICNTH = CARD_SPICNTH_ENABLE | CARD_SPICNTH_IRQ;
     REG_CARD_COMMAND[0] = 0xb7;
@@ -62,7 +64,7 @@ NRIO_ROUTINE(0180) u32 nrio_command_b7(u32 address)
     return read_reply();
 }
 
-NRIO_ROUTINE(01fc) u32 nrio_command_87(u32 address, u16 value)
+u32 nrio_command_87(u32 address, u16 value)
 {
     REG_AUXSPICNTH = CARD_SPICNTH_ENABLE | CARD_SPICNTH_IRQ;
     REG_CARD_COMMAND[0] = 0x87;
@@ -77,7 +79,7 @@ NRIO_ROUTINE(01fc) u32 nrio_command_87(u32 address, u16 value)
     return read_reply();
 }
 
-NRIO_ROUTINE(0280) u32 nrio_read_reply(u8 command, u32 address, u16 value)
+u32 nrio_read_reply(u8 command, u32 address, u16 value)
 {
     REG_AUXSPICNTH = CARD_SPICNTH_ENABLE | CARD_SPICNTH_IRQ;
     REG_CARD_COMMAND[0] = command;
@@ -92,7 +94,7 @@ NRIO_ROUTINE(0280) u32 nrio_read_reply(u8 command, u32 address, u16 value)
     return read_reply();
 }
 
-NRIO_ROUTINE(0300) void nrio_read_command(u8 b0, u8 b1, u8 b2, u8 b3, u8 b4,
+void nrio_read_command(u8 b0, u8 b1, u8 b2, u8 b3, u8 b4,
                                     u8 b5, u8 b6, u8 b7, u32 *output, u8 length)
 {
     u32 flags = length == 4 ? 0xa7180000 : 0xa1180000;
@@ -136,14 +138,14 @@ static bool probe_word(u8 b0, u8 b1, u8 b2, u32 *out)
     return false;
 }
 
-NRIO_ROUTINE(0390) int nrio_read_nand_id(u32 *output)
+int nrio_read_nand_id(u32 *output)
 {
     return probe_word(0xd1, 0x61, 0x90, output) &&
            probe_word(0xd1, 0x51, 0, output) &&
            probe_word(0xd0, 0, 0, output);
 }
 
-NRIO_ROUTINE(0438) u32 nrio_command64(u32 first, u32 second)
+u32 nrio_command64(u32 first, u32 second)
 {
     if (nrio_bus_fault) return 0;
     REG_CARD_COMMAND[0] = (u8)(first >> 24);
@@ -158,7 +160,7 @@ NRIO_ROUTINE(0438) u32 nrio_command64(u32 first, u32 second)
     return read_reply();
 }
 
-NRIO_ROUTINE(04c0) void nrio_command_address(u8 command, u32 address, u8 extra)
+void nrio_command_address(u8 command, u32 address, u8 extra)
 {
     if (nrio_bus_fault) return;
     REG_CARD_COMMAND[0] = 0xd1;
@@ -173,13 +175,13 @@ NRIO_ROUTINE(04c0) void nrio_command_address(u8 command, u32 address, u8 extra)
 }
 
 /* D1 61 prefixes a raw NAND opcode in the command frame. */
-NRIO_ROUTINE(0534) void nrio_send_nand_command(u32 command)
+void nrio_send_nand_command(u32 command)
 {
     nrio_command64(0xd1610000 | (command << 8), 0);
 }
 
 /* C2 returns one ready bit in each byte of the card FIFO word. */
-NRIO_ROUTINE(0548) void nrio_wait_nand(void)
+void nrio_wait_nand(void)
 {
     if (nrio_bus_fault) return;
     u32 budget = CARD_POLL_LIMIT;
@@ -192,25 +194,25 @@ NRIO_ROUTINE(0548) void nrio_wait_nand(void)
     nrio_latch_bus_fault();
 }
 
-NRIO_ROUTINE(05a0) void nrio_command_52(u32 address)
+void nrio_command_52(u32 address)
 {
     nrio_command_address(0x52, address, 0);
 }
 
 /* Preserve the column bits and carry the high row bits in the extra byte. */
-NRIO_ROUTINE(05b0) void nrio_command_55(u32 page_count)
+void nrio_command_55(u32 page_count)
 {
     u32 address = nrio_nand_address;
     u32 params = (address & 0x7ff) | ((address & 0xfffff800) << 5) | (page_count << 11);
     nrio_command_address(0x55, params, address >> 27);
 }
 
-NRIO_ROUTINE(05fc) void nrio_command_53(void)
+void nrio_command_53(void)
 {
     nrio_command_address(0x53, nrio_nand_address >> 11, 0);
 }
 
-NRIO_ROUTINE(0630) u8 nrio_read_status(void)
+u8 nrio_read_status(void)
 {
     nrio_command64(0xd1617000, 0);
     return nrio_command64(0xd0000000, 0);
@@ -221,7 +223,7 @@ static inline void begin_nand_data_read(void)
     REG_CARD_COMMAND[1] = 0;
 }
 
-NRIO_ROUTINE(0668) void nrio_read_nand_spare(u32 *output)
+void nrio_read_nand_spare(u32 *output)
 {
     nrio_send_nand_command(0x00);
     nrio_command_55(1);
@@ -238,7 +240,7 @@ NRIO_ROUTINE(0668) void nrio_read_nand_spare(u32 *output)
     } while (output++ != last);
 }
 
-NRIO_ROUTINE(06e0) void nrio_read_nand_sector(u32 *output, u32 sector_in_page)
+void nrio_read_nand_sector(u32 *output, u32 sector_in_page)
 {
     nrio_send_nand_command(0x05);
     nrio_command_52(sector_in_page << 9);
@@ -247,14 +249,18 @@ NRIO_ROUTINE(06e0) void nrio_read_nand_sector(u32 *output, u32 sector_in_page)
 
     begin_nand_data_read();
     REG_ROMCTRL = 0xa1000000;
+#ifdef NRIO_FAST_IO
+    nrio_fifo_read(output);
+#else
     for (unsigned i = 0; i < 128; ++i) {
         if (!nrio_wait_card_data()) return;
         *output++ = REG_CARD_DATA_RD;
     }
     (void)nrio_wait_card_idle();
+#endif
 }
 
-NRIO_ROUTINE(0a08) void nrio_erase_nand_block(void)
+void nrio_erase_nand_block(void)
 {
     if ((nrio_nand_address & 0xfffc0000u) != 0) {
         nrio_send_nand_command(0x60);
@@ -275,7 +281,7 @@ static inline u32 load_le32_and_advance(const u8 **address)
     return word;
 }
 
-NRIO_ROUTINE(0908) void nrio_write_nand_sector_raw(const u8 *input, u32 sector)
+void nrio_write_nand_sector_raw(const u8 *input, u32 sector)
 {
     if ((nrio_nand_address & 0xfffc0000u) == 0) {
         return;
@@ -291,6 +297,9 @@ NRIO_ROUTINE(0908) void nrio_write_nand_sector_raw(const u8 *input, u32 sector)
     REG_CARD_COMMAND[1] = 0;
     REG_CARD_COMMAND[7] = *input++;
     REG_ROMCTRL = 0xe1000008;
+#ifdef NRIO_FAST_IO
+    nrio_fifo_write(input - 1);
+#else
     for (unsigned i = 0; i < 127; ++i) {
         if (!nrio_wait_card_data()) return;
         REG_CARD_DATA_RD = load_le32_and_advance(&input);
@@ -298,9 +307,10 @@ NRIO_ROUTINE(0908) void nrio_write_nand_sector_raw(const u8 *input, u32 sector)
     if (!nrio_wait_card_data()) return;
     REG_CARD_DATA_RD = input[0] | ((u32)input[1] << 8) | ((u32)input[2] << 16) | 0xff000000u;
     (void)nrio_wait_card_idle();
+#endif
 }
 
-NRIO_ROUTINE(0758) void nrio_write_nand_spare(const u32 *input)
+void nrio_write_nand_spare(const u32 *input)
 {
     if ((nrio_nand_address & 0xfffc0000u) == 0) {
         return;
@@ -331,7 +341,7 @@ NRIO_ROUTINE(0758) void nrio_write_nand_spare(const u32 *input)
     nrio_wait_nand();
 }
 
-NRIO_ROUTINE(0838) void nrio_finish_nand_write(const u32 *input)
+void nrio_finish_nand_write(const u32 *input)
 {
     if (nrio_bus_fault) return;
     if ((nrio_nand_address & 0xfffc0000u) == 0) {
