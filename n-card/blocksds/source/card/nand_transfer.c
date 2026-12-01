@@ -23,6 +23,8 @@ static inline u32 load_word(const u8 **address)
     return word;
 }
 
+/* Return a sector and the ECC computed from its data. The page layer
+ * compares that ECC against the stored spare bytes when it needs to. */
 void nrio_read_nand_sector_with_ecc(u8 *buffer, u32 sector, u8 *ecc)
 {
     nrio_send_nand_command(0x05);
@@ -36,6 +38,8 @@ void nrio_read_nand_sector_with_ecc(u8 *buffer, u32 sector, u8 *ecc)
     if (nrio_fifo_read((u32 *)buffer)) nrio_fifo_ecc(buffer, ecc);
 }
 
+/* Sector zero opens the page program. Later sectors continue the stream,
+ * and the page layer sends spare metadata and confirms it separately. */
 void nrio_write_nand_sector_with_ecc(const u8 *buffer, u32 sector, u8 *ecc)
 {
     if ((nrio_nand_address & 0xfffc0000u) == 0) {

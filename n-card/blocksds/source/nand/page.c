@@ -24,6 +24,7 @@ void nrio_set_nand_address(u32 address)
     nrio_nand_address = address;
 }
 
+/* A zone-local slot maps to a physical erase block relative to the data base. */
 void nrio_select_physical_page(u32 block, u32 page)
 {
     nrio_nand_address = nrio_nand_data_base +
@@ -57,6 +58,8 @@ unsigned nrio_decode_nand_status(void)
     return 3;
 }
 
+/* Scan starting at the zone cursor, erasing a candidate before returning it.
+ * Failed candidates become unavailable and 0xff means no block was obtained. */
 u8 nrio_allocate_free_block(void)
 {
     u8 block = nrio_zone_free_cursor[nrio_current_zone];

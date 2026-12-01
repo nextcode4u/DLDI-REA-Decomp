@@ -14,6 +14,7 @@ void nrio_load_zone(void)
     u8 page;
     u32 block;
 
+    // The first visit builds zone zero from the validated table and page markers.
     if (nrio_initialize_zone_zero != 0) {
         nrio_second_cache_active = 1;
         nrio_physical_block_table = nrio_zone_zero_physical;
@@ -182,6 +183,7 @@ void nrio_load_zone(void)
     nrio_free_block_table = nrio_first_cache_free;
     nrio_second_cache_active = 0;
     nrio_first_cached_zone = nrio_current_zone;
+    // Rebuild an uncached zone from spare markers without modifying NAND.
 scan_new_zone:
     nrio_clear_block_map();
     nrio_pending_logical_block = 0xff;

@@ -4,6 +4,8 @@
 #include "zone_math.h"
 #include "../nand/page.h"
 
+/* Write into an erased replacement block. Keep untouched sectors and pages
+ * from the old mapping until the replacement has been filled or finalized. */
 int nrio_write_sector_with_mapping(void)
 {
     u8 read_cursor;
@@ -12,6 +14,7 @@ int nrio_write_sector_with_mapping(void)
     u8 retries_remaining;
     u32 value;
 
+    // Later sectors advance the existing cursor. A new request splits its starting LBA.
     if (nrio_new_sector_request == 0) {
         if (((nrio_sector_in_current_page == 0) &&
              (nrio_page_in_current_block =
@@ -68,6 +71,7 @@ int nrio_write_sector_with_mapping(void)
                 }
             } while (retries_remaining != 0xff);
         } else {
+            // Finish the previous block before reserving a new replacement in this zone.
         allocate_pending_block:
             status = nrio_flush_block();
             if (status != 0) {
@@ -171,6 +175,7 @@ int nrio_write_sector_with_mapping(void)
             }
         }
     }
+    // A page is confirmed on its last sector, or after filling the unwritten tail.
 write_sector:
     nrio_sector_in_page = nrio_sector_in_current_page;
     nrio_page_operation(NRIO_PAGE_WRITE_SECTOR_ECC);
@@ -227,6 +232,7 @@ write_sector:
         }
         nrio_sector_count = nrio_sector_count - 1;
         nrio_sector_in_current_page = (nrio_sector_in_current_page + 1) & 3;
+        // Ask the caller to replay the request after switching replacement blocks.
         if (block_replaced) {
             status = 0x10;
         } else {

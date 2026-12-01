@@ -3,6 +3,8 @@
 
 #include "../nrio.h"
 
+/* Shared cursor and active zone tables. Calls must be serialized by the host.
+ * A logical map entry indexes a physical slot in its zone, not the whole chip. */
 extern u32 nrio_nand_address;
 extern u32 nrio_nand_data_base;
 extern u32 *nrio_physical_block_table;
@@ -13,6 +15,8 @@ extern u8 *nrio_logical_block_map;
 extern u8 *nrio_free_block_table;
 extern u8 nrio_zone_free_cursor[256];
 extern u8 nrio_spare[64];
+/* While replacing a logical block, reads can still use the old block for
+ * pages beyond the prefix already written to the replacement. */
 extern u8 nrio_pending_logical_block;
 extern u8 nrio_pending_physical_block;
 extern u8 nrio_old_physical_block;
@@ -35,11 +39,14 @@ extern u8 nrio_new_sector_request;
 extern u32 nrio_sector_count;
 extern u32 nrio_zone_map_fingerprints[256];
 extern u32 nrio_bus_fault;
+/* A short or stalled transfer invalidates the mount and suppresses further I/O
+ * until startup can cleanly validate the cart again. */
 static inline void nrio_latch_bus_fault(void)
 {
     nrio_bus_fault = 1;
     nrio_sector_capacity = 0;
 }
+/* Detect changes when reloading a zone table that was validated at startup. */
 static inline u32 nrio_map_fingerprint(const u32 *map)
 {
     u32 hash = 2166136261u;
@@ -50,6 +57,7 @@ extern u32 nrio_cached_logical_page;
 
 extern u8 *nrio_read_buffer;
 
+/* Zone cache bookkeeping and the sector/page/block cursor for sequential writes. */
 extern u16 nrio_block_count;
 extern u8 nrio_zero_pending_logical;
 extern u8 nrio_physical_block_cursor;

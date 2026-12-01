@@ -84,8 +84,10 @@ int nrio_init_nand_geometry(u32 block_size, u16 blocks, u32 data_base, u32 mode)
     }
     nrio_physical_block_table = nrio_zone_zero_physical;
     u16 physical_blocks = 0;
+    // Search only the final MiB of the reserved area for a usable FTL table.
     nrio_block_table_address = data_base - 0x100000;
     while (nrio_block_table_address < data_base && nrio_find_block_table()) {
+        // The last entry of the on-flash table supplies its physical block count.
         nrio_current_zone = 511;
         nrio_physical_block_table[63] = ~0u;
         nrio_load_physical_block_table();
@@ -100,6 +102,7 @@ int nrio_init_nand_geometry(u32 block_size, u16 blocks, u32 data_base, u32 mode)
     }
     if (!physical_blocks) return -1;
     u16 zones = physical_blocks >> 6;
+    // Count 62 logical blocks per complete zone, minus the reserved logical prefix.
     nrio_sector_capacity =
         ((u32)(zones * 62) << (nrio_sectors_per_block_shift + 2)) - nrio_sector_base;
     nrio_block_count = physical_blocks;

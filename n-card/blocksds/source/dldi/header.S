@@ -1,6 +1,8 @@
 #include <nds/arm9/dldi_asm.h>
 #include "dldi_header.h"
 
+/* The patcher finds this header and relocates the callback addresses. The
+ * SDK linker exports the section bounds used by the patcher and loader. */
 .section .crt0, "a", %progbits
 .balign 4
 .global _start
@@ -16,6 +18,7 @@ nrio_header:
 
     .asciz DRIVER_NAME
     .space 0x40 - (. - nrio_header)
+    @ Start/end pairs describe the image, glue, GOT, and zero-filled workspace.
     .word __text_start
     .word __data_end
     .word __glue_start
@@ -25,6 +28,7 @@ nrio_header:
     .word __bss_start
     .word __bss_end
 
+    @ Use the same callback ABI on ARM9 and on ARM7 when the host owns Slot-1 there.
     .ascii DRIVER_IOTYPE
     .word DRIVER_FEATURES | FEATURE_ARM7_CAPABLE
     .word DLDI_Startup

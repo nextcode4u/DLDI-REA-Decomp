@@ -3,6 +3,7 @@
 #include "mapping.h"
 #include "zone_math.h"
 #include "../nand/page.h"
+/* Publish the replacement in the in-memory zone map and clear its pending state. */
 void nrio_commit_pending_block(void)
 {
     nrio_free_block_table[nrio_pending_physical_block] = 0;
@@ -13,6 +14,7 @@ void nrio_commit_pending_block(void)
     nrio_pending_page_count = 0;
 }
 
+/* The allocator may reuse a block only if its erase succeeds. */
 u32 nrio_release_block(u8 block)
 {
     if (block == 0xff) {
@@ -28,6 +30,7 @@ u32 nrio_release_block(u8 block)
     return 0xfe;
 }
 
+/* After a program failure, move the already-written prefix to another block. */
 u32 nrio_replace_pending_block(void)
 {
     u8 remaining = 2;
@@ -64,6 +67,8 @@ u32 nrio_replace_pending_block(void)
     return result;
 }
 
+/* Finalize a pending block. With no old mapping, the last-page marker closes
+ * a partial block. Otherwise, copy the remaining pages from the old block. */
 u32 nrio_flush_block(void)
 {
     u8 remaining = 2;
@@ -106,6 +111,8 @@ u32 nrio_flush_block(void)
     return 2;
 }
 
+/* Translate a filesystem byte offset to a physical NAND byte address. This
+ * internal helper may finalize a pending block before returning its address. */
 u32 nrio_sector_nand_address(u32 offset)
 {
     u32 sector = offset >> 9;

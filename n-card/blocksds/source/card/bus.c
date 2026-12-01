@@ -2,6 +2,8 @@
 #include "bus.h"
 #include "fifo.h"
 
+/* Bound both Slot-1 polling and NAND-ready polling. These are loop budgets,
+ * not calibrated timeouts. A transfer ending early also counts as a fault. */
 enum { CARD_POLL_LIMIT = 1 << 20, NAND_READY_LIMIT = 8192 };
 
 static bool wait_card_data(u32 *remaining)
@@ -115,6 +117,8 @@ void nrio_read_command(u8 b0, u8 b1, u8 b2, u8 b3, u8 b4,
     (void)nrio_wait_card_idle();
 }
 
+/* Probe during startup without latching a failed attempt. The caller retries
+ * and requires a stable ID before accepting the chip. */
 static bool probe_word(u8 b0, u8 b1, u8 b2, u32 *out)
 {
     enum { LIMIT = 1 << 20 };
@@ -160,6 +164,8 @@ u32 nrio_command64(u32 first, u32 second)
     return read_reply();
 }
 
+/* The D1 address frame sends its address least-significant byte first.
+ * Some operations use the extra byte for row bits. */
 void nrio_command_address(u8 command, u32 address, u8 extra)
 {
     if (nrio_bus_fault) return;
@@ -223,6 +229,8 @@ static inline void begin_nand_data_read(void)
     REG_CARD_COMMAND[1] = 0;
 }
 
+/* Select the spare area of the page, then read its 16 words. Subsequent
+ * sector reads can switch columns in the same selected page. */
 void nrio_read_nand_spare(u32 *output)
 {
     nrio_send_nand_command(0x00);
@@ -252,6 +260,7 @@ void nrio_read_nand_sector(u32 *output, u32 sector_in_page)
     nrio_fifo_read(output);
 }
 
+/* Do not erase addresses below 0x40000 with this driver. */
 void nrio_erase_nand_block(void)
 {
     if ((nrio_nand_address & 0xfffc0000u) != 0) {
@@ -323,6 +332,8 @@ void nrio_write_nand_spare(const u32 *input)
     nrio_wait_nand();
 }
 
+/* Append spare metadata after the data. Never confirm if a transfer fault
+ * already occurred or the spare stream ends early. */
 void nrio_finish_nand_write(const u32 *input)
 {
     if (nrio_bus_fault) return;

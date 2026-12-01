@@ -5,6 +5,8 @@
 #include "geometry.h"
 
 
+/* Accept a supported NAND ID only after two consecutive matching reads.
+ * The geometry then tells us where to look for the on-cart filesystem map. */
 bool nrio_ftl_init(u32 mode)
 {
     u32 id, previous = 0;

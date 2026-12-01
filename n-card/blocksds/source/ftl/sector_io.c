@@ -1,6 +1,8 @@
 #include "state.h"
 #include "ftl.h"
 #include "mapping.h"
+/* Work one 512-byte sector at a time. The page cursor can be reused across
+ * neighboring sectors, but a bus fault stops the request immediately. */
 void nrio_ftl_read(u32 offset, u32 buffer_address, u32 length)
 {
     nrio_new_sector_request = 1;
@@ -20,6 +22,8 @@ void nrio_ftl_read(u32 offset, u32 buffer_address, u32 length)
     }
 }
 
+/* Writes invalidate the selected read page. Aligned input goes directly to
+ * the transfer code, while unaligned input uses one shared scratch sector. */
 bool nrio_ftl_write(u32 offset, const void *input, u32 length)
 {
 
@@ -52,6 +56,7 @@ bool nrio_ftl_write(u32 offset, const void *input, u32 length)
             }
             int status = nrio_write_sector_with_mapping();
             if (!nrio_sector_capacity) return false;
+            // The replacement block was changed during the write. Replay this request.
             if (status == 0x10) retry = 1;
             else if (status != 0) return false;
             ++index;

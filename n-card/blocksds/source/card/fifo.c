@@ -17,6 +17,7 @@ static inline __attribute__((always_inline)) bool fifo_ready(unsigned *remaining
     }
 }
 
+/* Drain exactly one sector, then wait for the bus transaction to end. */
 bool nrio_fifo_read(u32 *output)
 {
     unsigned remaining = FIFO_STALL_POLLS;
@@ -62,6 +63,7 @@ bool nrio_fifo_write(const u8 *input)
     return nrio_wait_card_idle();
 }
 
+/* Accumulate parity over the 512 data bytes, separately from FIFO framing. */
 void nrio_fifo_ecc(const u8 *input, u8 *ecc)
 {
     // The public sector callbacks bounce unaligned buffers before ECC I/O.

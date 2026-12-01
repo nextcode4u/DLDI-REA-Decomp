@@ -26,6 +26,7 @@ static inline bool nrio_decode_geometry(uint32_t id, struct nrio_geometry *out)
         case 0xc5: case 0xd5: scale = 16; break;
         default: return false;
     }
+    // These profiles use 2 KiB pages and reserve the first 64 erase blocks.
     unsigned pages = id & (UINT32_C(0x20) << 24) ? 128 : 64;
     out->physical_sectors = scale << 18;
     out->reserved_bytes = pages << 17;

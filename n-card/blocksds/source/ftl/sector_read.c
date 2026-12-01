@@ -2,6 +2,8 @@
 #include "mapping.h"
 #include "zone_math.h"
 #include "../nand/page.h"
+/* A NAND page holds four sectors. Resolve the page and load spare once,
+ * then use its selected row for each raw sector read. */
 void nrio_read_sector_with_mapping(void)
 {
     u32 sector = nrio_current_sector + nrio_sector_base;
@@ -19,6 +21,7 @@ void nrio_read_sector_with_mapping(void)
         }
 
         u8 physical = nrio_logical_block_map[block_in_zone];
+        // Read written pages from the replacement and untouched pages from the old block.
         if (nrio_pending_logical_block == block_in_zone) {
             if (page_in_block >= nrio_pending_page_count) {
                 physical = nrio_old_physical_block;

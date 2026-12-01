@@ -5,10 +5,14 @@ Plain `make` builds the hardware-tested **Direct Write** driver.
 
 ## Build and patch
 
-Install BlocksDS and the Wonderful ARM toolchain, then run from this directory:
+Install BlocksDS and the Wonderful ARM toolchain. Open a terminal in this
+folder and run `make`. The file to use is `build/nrio.dldi`. You can ignore
+the other build outputs unless you are debugging the driver.
+
+To patch an existing homebrew app, run the SDK's DLDI patcher on a copy of
+the app.
 
 ```sh
-make
 dldipatch patch build/nrio.dldi app.nds
 ```
 
@@ -30,6 +34,12 @@ use `make VERBOSE=1`. For a clean build use `make clean`.
 | `source/ftl/` | Logical sectors, block mapping, and writes |
 | `source/nand/` | NAND pages and ECC |
 | `source/card/` | Slot-1 commands and bounded FIFO transfers |
+
+The app sees a flat disk of 512-byte logical sectors. The flash translation
+layer (FTL) uses the cart's map to find those sectors inside 2 KiB NAND
+pages. Because NAND erases whole blocks, writes use a replacement block
+and preserve data that the request does not overwrite. Spare bytes at the
+end of each page carry block markers and error-correcting codes (ECC).
 
 The build uses the SDK's ARM7 DLDI specs and linker script. The ARM command
 and FIFO loops and the Thumb block mapping code all target ARM7TDMI. The

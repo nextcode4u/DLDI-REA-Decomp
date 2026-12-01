@@ -5,12 +5,15 @@
 /* The translation layer reads this same page buffer as 16-bit metadata. */
 typedef u32 NandPageWord __attribute__((may_alias));
 
+/* Bridge the FTL page cursor and the Slot-1 routines. A page contains
+ * 2048 data bytes plus 64 spare bytes, with 16 spare bytes per sector. */
 void nrio_page_operation(u32 operation)
 {
     u8 ecc[4];
     if (nrio_bus_fault) return;
 
     switch (operation) {
+    // Save an old sector before writing a replacement. Try single-bit ECC correction.
     case NRIO_PAGE_STAGE_SECTOR:
         nrio_read_nand_sector_with_ecc((u8 *)nrio_page_buffer + nrio_sector_in_page * 512,
                                       nrio_sector_in_page, ecc);
@@ -18,6 +21,7 @@ void nrio_page_operation(u32 operation)
         nrio_correct_ecc(&nrio_spare[nrio_sector_in_page * 16 + 8], ecc,
                          (u8 *)nrio_page_buffer + nrio_sector_in_page * 512);
         break;
+    // Duplicate the three ECC bytes, send the spare area, then confirm the page.
     case NRIO_PAGE_PROGRAM_SPARE:
         for (u32 offset = 0; offset != 64; offset += 16) {
             nrio_spare[offset | 4] = nrio_spare[offset | 12] = nrio_spare[offset | 8];
@@ -96,6 +100,8 @@ void nrio_page_operation(u32 operation)
     }
 }
 
+/* Copy the half-open interval [page, end). Skip erased pages and tag each
+ * programmed page with the replacement block's logical marker. */
 u32 nrio_copy_nand_pages(u8 source, u8 destination, u8 page, u8 end)
 {
     if (source != 0xff && page < end) {

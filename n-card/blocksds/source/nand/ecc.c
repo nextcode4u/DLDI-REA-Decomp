@@ -1,5 +1,7 @@
 #include "../nrio.h"
 #include "page.h"
+/* Compare stored and calculated ECC for one sector. Return 0 for a match,
+ * 1 for corrected data, 2 for a single ECC-bit error, or 3 if uncorrectable. */
 int nrio_correct_ecc(const u8 *expected, const u8 *actual, u8 *data)
 {
     u8 low = expected[0] ^ actual[0];

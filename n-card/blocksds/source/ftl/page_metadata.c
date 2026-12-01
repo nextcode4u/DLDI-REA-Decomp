@@ -1,6 +1,8 @@
 #include "state.h"
 #include "mapping.h"
 #include "../nand/page.h"
+/* The spare area carries the page signature, logical block marker, and ECC.
+ * Keep redundant copies of the block marker at offsets 7, 11, and 15. */
 void nrio_set_spare_markers(void)
 {
     u8 *spare = nrio_spare;
@@ -45,6 +47,7 @@ static inline void repair_block_marker(void)
     }
 }
 
+/* Check and reconcile redundant markers in RAM. No repair is written here. */
 u8 nrio_check_spare_markers(void)
 {
     if (nrio_spare[0] == 0xff && nrio_spare[2] == 0xff) {
@@ -82,6 +85,8 @@ u8 nrio_check_spare_markers(void)
     return 0;
 }
 
+/* Decode one zone from the on-flash table. Entries are big-endian 16-bit
+ * offsets in 64 KiB units. Convert them to block indices relative to data base. */
 void nrio_load_physical_block_table(void)
 {
     nrio_set_nand_address(nrio_block_table_address + ((nrio_current_zone >> 4) << 11));
@@ -121,6 +126,8 @@ bool nrio_reload_validated_table(void)
     return false;
 }
 
+/* Compare first and last page markers to distinguish mapped, free, and
+ * unfinished blocks. Also reject malformed markers and unusable blocks. */
 u8 nrio_classify_physical_block(u8 block)
 {
     u8 retry = 2;
