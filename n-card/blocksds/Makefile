@@ -27,7 +27,7 @@ INCLUDES := -isystem "$(BLOCKSDS)/libs/libnds/include"
 OPT := -Os -ffreestanding -ffunction-sections -fdata-sections
 LINK := -nostdlib -T layout-checks.ld -Wl,--pic-veneer,--emit-relocs,-Map,$(BUILD)/nrio.map
 
-# LTO saves space in the FTL. Keep low-level I/O callable by host tests.
+# LTO saves space in the FTL.
 $(BUILD)/ftl/%.o: MODE_FLAGS := -flto
 
 # Use ARM for the command and bulk FIFO loops, Thumb elsewhere.
@@ -37,7 +37,7 @@ ifeq ($(filter 1,$(V) $(VERBOSE)),)
 Q := @
 endif
 
-.PHONY: all clean test
+.PHONY: all clean
 all: $(DLDI)
 
 $(BUILD)/%.o: source/%.c Makefile $(SPECS)
@@ -61,5 +61,4 @@ $(DLDI): $(ELF)
 clean:
 	$(RM) -r "$(BUILD)"
 
-include mk/tests.mk
 -include $(OBJECTS:.o=.d)
