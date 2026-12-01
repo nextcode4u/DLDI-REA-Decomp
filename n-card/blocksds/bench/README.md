@@ -80,3 +80,28 @@ cp benchmark/dldi_benchmark_blocksds.nds nrio-write-diagnostics.nds
 
 In the full checkout, `make TRACE=1 test` exercises the trace in emulation.
 A normal `make` produces the unchanged, noninstrumented homebrew driver.
+
+## Direct Write hardware results
+
+Sequential comparison on the same physical N-Card and pad file, with ARM9
+selected and a 4096-byte C buffer. Stock uses the original driver with
+relocation corrected. All figures are as displayed by the benchmark.
+
+| Request size | Direct Write | Stock |
+| --- | ---: | ---: |
+| 2 MiB read | 4.217 MB/s | 4.276 MB/s |
+| 512-byte write | 1.079 MB/s | 1.176 MB/s |
+| 1 KiB write | 1.951 MB/s | 2.067 MB/s |
+| 1 MiB write | 1.546 MB/s | 1.615 MB/s |
+
+Direct Write is the fastest tested reconstruction in this comparison. It
+uses the ARM command and FIFO routines, shifts and exact zone arithmetic
+for block mapping, and passes aligned write sectors directly to the FIFO.
+An unaligned sector still uses the scratch buffer. The driver does not
+add a write cache or remove transfer timeouts.
+
+A separate instrumented run of the 1 KiB row measured roughly 259 ms for
+Direct Write and 246 ms for stock. Both spent 96 ms inside NAND-ready waits.
+Page completion took 109 and 108 ms respectively, including those waits.
+These readings overlap and do not explain the rest of the gap. Use the
+uninstrumented results above for throughput comparisons.
