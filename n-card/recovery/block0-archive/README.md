@@ -1,33 +1,61 @@
 # N-Card block-0 archive
 
 Use your own pre-fault backup first. These are reference captures from specific
-carts, not universal recovery images. Both entries below have the same NAND ID
-and geometry but different boot tables and spare bytes. A matching sticker,
+carts, not universal recovery images. Several entries share a NAND ID and
+geometry but differ in boot tables or spare bytes. A matching sticker,
 capacity, or NAND ID is not enough to select an image.
 
 | Source cart and layout | NAND ID | Erase-block geometry | Verification |
 | --- | --- | --- | --- |
 | [8 Gbit DS Linker, patched safe mode](ds-linker-8gbit-patched-safe-mode.zip) | `2514D3EC` | 128 pages, 2,048 main + 64 spare bytes per page | Source cart booted on DS Lite and DSi after the targeted safe-mode update. Full block-0 restore and readback passed in emulation only. |
 | [8 Gbit DS Linker, direct boot to hidden XuluMenu](ds-linker-8gbit-hidden-xulumenu.zip) | `2514D3EC` | 128 pages, 2,048 main + 64 spare bytes per page | ROM initialization and read-only FAT mount passed on the source cart. Backup CRCs verified. No boot or restore test recorded for this capture. |
+| [16 Gbit ExpressCard, hidden XuluMenu, modified main ROM](expresscard-16gbit-hidden-xulumenu-modified-rom.zip) | `2555D5EC` | 128 pages, 2,048 main + 64 spare bytes per page | Both tables select hidden XuluMenu at `0x80000`. Read-only FAT mount and backup CRCs passed. No restore test recorded. |
+| [16 Gbit ExpressCard, patched safe mode](expresscard-16gbit-patched-safe-mode.zip) | `2555D5EC` | 128 pages, 2,048 main + 64 spare bytes per page | Primary selects patched safe mode at `0x20000`, secondary selects hidden XuluMenu at `0x80000`. Read-only FAT mount and backup CRCs passed. No restore test recorded. |
+| [16 Gbit DS Linker, patched safe mode and modified main ROM](ds-linker-16gbit-patched-safe-mode-modified-rom.zip) | `2555D5EC` | 128 pages, 2,048 main + 64 spare bytes per page | Primary selects patched safe mode at `0x20000`, secondary selects hidden XuluMenu at `0x80000`. Read-only FAT mount and backup CRCs passed. No restore test recorded. |
+| [8 Gbit DS Fire Link, primary points to `0x20000`](ds-fire-link-8gbit-primary-20000.zip) | `2514D3EC` | 128 pages, 2,048 main + 64 spare bytes per page | Cart label inferred from the banner. Backup CRCs passed. No boot or restore test recorded. |
+| [16 Gbit DS Linker, primary points to `0x80000`](ds-linker-16gbit-primary-80000.zip) | `2555D5EC` | 128 pages, 2,048 main + 64 spare bytes per page | Cart label inferred from the banner. Backup CRCs passed. No boot or restore test recorded. |
 
-Apache Thunder supplied the source captures. The PCB subrevision was not
-recorded for either cart. Neither exact image is confirmed to restore boot on
-another cart.
+Apache Thunder supplied the captures. PCB subrevisions are not confirmed.
+No listed image is confirmed to restore boot on another cart.
 
 ## What the downloads contain
 
-- **Patched safe mode.** The primary table at `0x8000` selects safe mode at
-  `0x20000`. The ZIP includes a manifest with SHA-256 hashes and a sector
-  sample at `0x40000`. It has no `backup.info` because the capture did not
-  include the second anchor sector at `0x80000`.
-- **Hidden XuluMenu.** The primary table at `0x8000` and secondary table at
-  `0x40000` both point to hidden XuluMenu at `0x80000`. The ZIP preserves the
-  original `block0-000` folder from the November 27 recovery bundle, including
-  its `backup.info` and both recorded anchor sectors.
+Each download has 256 KiB of main data and 8 KiB of spare data. The 8 Gbit
+patched safe-mode reference includes a hash manifest and one anchor sector at
+`0x40000`. It has no `backup.info` because the capture ends before the anchor
+sector at `0x80000`. The other downloads retain their original `backup.info`,
+including both recorded anchor sectors.
 
-Both downloads contain exactly 256 KiB of main data and 8 KiB of spare data.
-Neither includes the later firmware or filesystem. Restoring block 0 cannot
-recreate data in those regions.
+The three November 27 entries from `Dumps.zip` came from
+`ExpressCard1_ModifiedRom`, `ExpressCard2`, and `DSLinker_ModifiedRom`,
+respectively. The banner-identified Fire Link and 16 Gbit DS Linker entries
+came from `block0-000` and `block0-001` in Apache's November 26
+`BootlegDumps.zip`. No full ROM dumps are included. Restoring block 0 does
+not restore the later firmware or filesystem. [Download checksums](SHA256SUMS)
+
+## Other captures (metadata only)
+
+The other six captures in `BootlegDumps.zip` each have 64 pages per erase block
+(128 KiB main and 4 KiB spare). Their primary tables at `0x8000` all start at
+`0x40000`. Main and spare CRCs pass for all six. They are indexed for layout
+research, with no restore results or binaries published here.
+
+| Capture | Banner title | NAND ID |
+| --- | --- | --- |
+| `block0-002` | Professor Layton and the Curious Village | `1580F1EC` |
+| `block0-003` | Brain Age | `1D80F1AD` |
+| `block0-004` | 42 All-Time Classics | `1580DAAD` |
+| `block0-005` | Animal Crossing: Wild World | `1D80F1AD` |
+| `block0-006` | Professor Layton and the Curious Village | `1580F1EC` |
+| `block0-007` | Dora the Explorer: Saves the Snow Princess | `9510DAEC` |
+
+## Hardware recovery result
+
+Apache confirmed a DSi SD cold recovery on NAND ID `2555D5EC` using the
+original spare data from that same cart. It booted afterward. The dump supplied
+with that test was captured before the successful restore and is not an
+additional known-good image. This result verifies the recovery route on that
+cart, not any of the archive downloads.
 
 ## Before choosing an image
 
