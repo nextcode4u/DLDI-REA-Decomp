@@ -14,8 +14,10 @@ capacity, or NAND ID is not enough to select an image.
 | [16 Gbit DS Linker, patched safe mode and modified main ROM](ds-linker-16gbit-patched-safe-mode-modified-rom.zip) | `2555D5EC` | 128 pages, 2,048 main + 64 spare bytes per page | Primary selects patched safe mode at `0x20000`, secondary selects hidden XuluMenu at `0x80000`. Read-only FAT mount and backup CRCs passed. No restore test recorded. |
 | [8 Gbit DS Fire Link, primary points to `0x20000`](ds-fire-link-8gbit-primary-20000.zip) | `2514D3EC` | 128 pages, 2,048 main + 64 spare bytes per page | Cart label inferred from the banner. Backup CRCs passed. No boot or restore test recorded. |
 | [16 Gbit DS Linker, primary points to `0x80000`](ds-linker-16gbit-primary-80000.zip) | `2555D5EC` | 128 pages, 2,048 main + 64 spare bytes per page | Cart label inferred from the banner. Backup CRCs passed. No boot or restore test recorded. |
+| [16 Gbit ExpressCard, before uDisk 1.45 update](expresscard-16gbit-pre-udisk-145.zip) | `2555D5EC` | 128 pages, 2,048 main + 64 spare bytes per page | Nextc0de4u’s cart. Primary points to `0x20000`. Backup CRCs passed. No restore test recorded. |
+| [16 Gbit ExpressCard, after uDisk 1.45 update](expresscard-16gbit-post-udisk-145.zip) | `2555D5EC` | 128 pages, 2,048 main + 64 spare bytes per page | Same cart with original banner. Patched safe mode and uDisk 1.45 reported by Check Cart. Backup CRCs passed. No restore test recorded. |
 
-Apache Thunder supplied the captures. PCB subrevisions are not confirmed.
+Apache Thunder and Nextc0de4u supplied the captures. PCB subrevisions are not confirmed.
 No listed image is confirmed to restore boot on another cart.
 
 ## What the downloads contain
@@ -30,7 +32,13 @@ The three November 27 entries from `Dumps.zip` came from
 `ExpressCard1_ModifiedRom`, `ExpressCard2`, and `DSLinker_ModifiedRom`,
 respectively. The banner-identified Fire Link and 16 Gbit DS Linker entries
 came from `block0-000` and `block0-001` in Apache's November 26
-`BootlegDumps.zip`. No full ROM dumps are included. Restoring block 0 does
+`BootlegDumps.zip`. The before/after ExpressCard captures came from Nextc0de4u’s SD backups
+`block0-000` and `block0-002`. The pre-update `block0-001` is identical to
+`block0-000` and is not duplicated here. The two published backups have
+different anchor sectors, so the pre-update backup may fail the normal restore
+check on the post-update layout.
+
+No full ROM dumps are included. Restoring block 0 does
 not restore the later firmware or filesystem. [Download checksums](SHA256SUMS)
 
 ## Other captures (metadata only)
