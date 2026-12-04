@@ -7,11 +7,12 @@
 | Build a modern filesystem driver for homebrew | [BlocksDS](blocksds/) |
 | Build or verify the original-style driver | [devkitARM r20](r20/) and the [reference binary](r20/reference/nrio.dldi) |
 | Review the original all-C build and byte differences | [Compiled-from-C artifact and notes](r20/compiled-from-c/) |
-| Diagnose, back up, or repair an N-Card | [Apache Thunder’s nrioTool](https://github.com/ApacheThunder/nrioTool) |
+| Diagnose, back up, or repair an N-Card | [Download nrioTool 2.0](https://github.com/ApacheThunder/nrioTool/releases/tag/2.0) |
+| Find block-0 reference captures and restore test results | [Block-0 archive](recovery/block0-archive/) |
 | Access physical NAND directly over USB | [Raw NAND recovery toolkit](recovery/raw-nand/) |
 | Trace the boot ROM, uDisk, or the old USB writers | [Firmware and USB research](#firmware-and-usb-research) |
 
-The [nrioTool snapshot in this repo](recovery/nrioTool/) is deprecated. It is kept for app-specific tests, shared regression fixtures, and historical reference. Use Apache’s repo for downloads, documentation, and ongoing development.
+The [nrioTool snapshot in this repo](recovery/nrioTool/) is deprecated. It is kept for app-specific tests, shared regression fixtures, and historical reference. Use the [official release](https://github.com/ApacheThunder/nrioTool/releases/tag/2.0) for downloads and [Apache’s repo](https://github.com/ApacheThunder/nrioTool) for documentation and ongoing development.
 
 ## Driver reconstruction
 
