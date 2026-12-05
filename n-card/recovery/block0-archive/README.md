@@ -16,8 +16,9 @@ capacity, or NAND ID is not enough to select an image.
 | [16 Gbit DS Linker, primary points to `0x80000`](ds-linker-16gbit-primary-80000.zip) | `2555D5EC` | 128 pages, 2,048 main + 64 spare bytes per page | Cart label inferred from the banner. Backup CRCs passed. No boot or restore test recorded. |
 | [16 Gbit ExpressCard, before uDisk 1.45 update](expresscard-16gbit-pre-udisk-145.zip) | `2555D5EC` | 128 pages, 2,048 main + 64 spare bytes per page | Nextc0de4u’s cart. Primary points to `0x20000`. Backup CRCs passed. No restore test recorded. |
 | [16 Gbit ExpressCard, after uDisk 1.45 update](expresscard-16gbit-post-udisk-145.zip) | `2555D5EC` | 128 pages, 2,048 main + 64 spare bytes per page | Same cart with original banner. Patched safe mode and uDisk 1.45 reported by Check Cart. Backup CRCs passed. No restore test recorded. |
+| [16 Gbit cart with F-CARD banner, Fire Link firmware](f-card-banner-16gbit-fire-link-firmware.zip) | `2555D5EC` | 128 pages, 2,048 main + 64 spare bytes per page | Source cart boots normally per edo9300. Backup CRCs verified. No restore test recorded. |
 
-Apache Thunder and Nextc0de4u supplied the captures. PCB subrevisions are not confirmed.
+Apache Thunder, Nextc0de4u, and edo9300 supplied the captures. PCB subrevisions are not confirmed.
 No listed image is confirmed to restore boot on another cart.
 
 ## What the downloads contain
@@ -37,6 +38,12 @@ came from `block0-000` and `block0-001` in Apache's November 26
 `block0-000` and is not duplicated here. The two published backups have
 different anchor sectors, so the pre-update backup may fail the normal restore
 check on the post-update layout.
+
+edo9300 supplied the 16 Gbit capture from an unlabeled cart that shows an
+F-CARD banner. Check Cart matched the Fire Link 8G rev 1 boot map and safe-mode
+ARM9, but that firmware match does not identify the PCB or NAND capacity.
+The NAND probe reported 4,194,304 sectors (2 GiB), and the secondary table
+matched the uDisk 1.45 layout. Both banner copies say F-CARD.
 
 No full ROM dumps are included. Restoring block 0 does
 not restore the later firmware or filesystem. [Download checksums](SHA256SUMS)
