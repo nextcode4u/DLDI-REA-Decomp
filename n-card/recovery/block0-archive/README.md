@@ -46,6 +46,28 @@ The two Disturbo files differ in the recorded NAND ID. Their recorded
 capture with its own metadata. Identical block-0 bytes do not establish
 identical hardware or make the backup manifests interchangeable.
 
+## Janni9009’s N-Card, DS Linker, and original NeoFlash MK5 captures
+
+Janni9009 identified the carts below and reported that they were stock apart
+from updates to the final uDisk and XMenu versions for each cart. The exact
+firmware versions and PCB subrevisions have not been independently verified.
+
+| Reported cart | Banner | Recorded NAND ID |
+| --- | --- | --- |
+| [1 GB N-Card, FireLine banner](n-card-8gbit-fireline-banner-janni9009.zip) | DS FIRELINE | `A514D3EC` |
+| [1 GB N-Card, N-Card banner](n-card-8gbit-n-card-banner-janni9009.zip) | N CARD | `2514D3EC` |
+| [16 Gbit DS Linker](ds-linker-16gbit-janni9009.zip) | DS LINKER | `2555D5EC` |
+| [16 Gbit NeoFlash MK5 (original)](neoflash-mk5-16gbit-janni9009.zip) | MK5 GIGA SYSTEM | `2555D5EC` |
+
+All four main and spare images pass their recorded CRCs. Each erase block
+has 128 pages with 2,048 main bytes and 64 spare bytes per page. The primary
+table at `0x8000` starts at `0x20000`, and the captured secondary table at
+`0x40000` starts at `0x80000` on all four. No restore test is recorded.
+
+The main and spare images from Janni9009’s 16 Gbit DS Linker match
+Disturbo’s 8 Gbit DS Linker byte for byte. Their manifests record different
+NAND IDs, so both are retained with their own metadata.
+
 ## What the downloads contain
 
 Each download has 256 KiB of main data and 8 KiB of spare data. The 8 Gbit
