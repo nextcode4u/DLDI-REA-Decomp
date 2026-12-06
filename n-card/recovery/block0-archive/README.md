@@ -48,12 +48,14 @@ matched the uDisk 1.45 layout. Both banner copies say F-CARD.
 No full ROM dumps are included. Restoring block 0 does
 not restore the later firmware or filesystem. [Download checksums](SHA256SUMS)
 
-## Other captures (metadata only)
+## Banner-stripped bootleg captures
 
 The other six captures in `BootlegDumps.zip` each have 64 pages per erase block
 (128 KiB main and 4 KiB spare). Their primary tables at `0x8000` all start at
-`0x40000`. Main and spare CRCs pass for all six. They are indexed for layout
-research, with no restore results or binaries published here.
+`0x40000`. Main and spare CRCs pass for all six. They are available for layout research as a [banner-stripped ZIP](bootleg-block0-banner-stripped.zip).
+It contains six main images and one shared, unchanged spare image. Both
+banner slots are filled with `FF` and the original backup manifests are
+omitted. These are **not ready-to-flash recovery images**.
 
 | Capture | Banner title | NAND ID |
 | --- | --- | --- |
@@ -63,6 +65,27 @@ research, with no restore results or binaries published here.
 | `block0-005` | Animal Crossing: Wild World | `1D80F1AD` |
 | `block0-006` | Professor Layton and the Curious Village | `1580F1EC` |
 | `block0-007` | Dora the Explorer: Saves the Snow Princess | `9510DAEC` |
+
+### What the bootleg captures tell us
+
+The six 64-page captures contain five distinct banner pairs, but all six
+have the same 4 KiB spare image and the same primary map. The spare image
+has three matching known ARM7 copies at pages 1, 4, and 5. Spare page 0
+is all `FF` in these samples, which does not make it disposable on other
+carts. The captured targets at `0x40000` have wrapped firmware headers.
+The game banners are not evidence that those captures still boot the
+original game.
+
+The separate pre-modification NSMB raw-main prefix has a valid DS game
+header at `0x40000`. All 1,489 map entries required by its declared ROM
+size are in range on 128 MiB NAND. That prefix does not include the full
+game or any spare bytes. The shared table has 16,384 entries, and its
+unused tail reaches beyond both 128 MiB and 256 MiB NAND. Validate the
+used map rather than treating the entire table as a verified mapping.
+
+These findings support a metadata-only index and a targeted repair when
+original bytes survive. They do not establish a donorless restore for
+an erased block 0. No game banners or game ROMs are included in the ZIP.
 
 ## Hardware recovery result
 
