@@ -21,6 +21,31 @@ capacity, or NAND ID is not enough to select an image.
 Apache Thunder, Nextc0de4u, and edo9300 supplied the captures. PCB subrevisions are not confirmed.
 No listed image is confirmed to restore boot on another cart.
 
+## Disturbo’s N-Card, DS Linker, and DS Fire Card captures
+
+Cart labels and capacities are as reported by Disturbo. Both banner copies
+match the titles below (decorative padding omitted). All six backups pass
+their recorded main and spare CRCs and have 128 pages per erase block, with
+2,048 main bytes and 64 spare bytes per page. The primary table starts at
+`0x20000` and the secondary table at `0x40000` points to `0x80000` on all six.
+PCB revisions, stock firmware status, and restore results are not confirmed.
+
+| Reported cart | Banner | Recorded NAND ID |
+| --- | --- | --- |
+| [1 GB N-Card](n-card-8gbit-disturbo.zip) | N CARD | `2514D3EC` |
+| [2 GB N-Card](n-card-16gbit-disturbo.zip) | DS FIRELINE | `A555D5EC` |
+| [8 Gbit DS Linker](ds-linker-8gbit-disturbo.zip) | DS LINKER | `2514D3EC` |
+| [16 Gbit DS Linker](ds-linker-16gbit-disturbo.zip) | DS LINKER | `2555D5EC` |
+| [8 Gbit DS Fire Card](ds-fire-card-8gbit-disturbo.zip) | F-CARD | `2514D3EC` |
+| [16 Gbit DS Fire Card](ds-fire-card-16gbit-disturbo.zip) | F-CARD | `2555D5EC` |
+
+The two DS Fire Card captures and edo9300’s F-CARD capture have identical
+`main.bin` and `spare.bin` files, but their original `backup.info` files differ.
+The two Disturbo files differ in the recorded NAND ID. Their recorded
+`0x40000` anchor sector differs from edo9300’s. The archive keeps each
+capture with its own metadata. Identical block-0 bytes do not establish
+identical hardware or make the backup manifests interchangeable.
+
 ## What the downloads contain
 
 Each download has 256 KiB of main data and 8 KiB of spare data. The 8 Gbit
