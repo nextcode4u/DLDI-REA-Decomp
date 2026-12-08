@@ -47,7 +47,7 @@ manifests. [SHA-256 checksums](SHA256SUMS)
 
 ## Banner-stripped bootleg captures
 
-The [research ZIP](bootleg-block0-banner-stripped.zip) contains six 128 KiB main
+The [research ZIP](bootleg-block0-banner-stripped.zip) contains seven 128 KiB main
 images and one shared 4 KiB spare image. Both banner copies were stripped, and
 the original manifests were omitted. Titles identify the original captures.
 **These are not ready-to-flash images.**
@@ -60,10 +60,13 @@ the original manifests were omitted. Titles identify the original captures.
 | `block0-005` | Animal Crossing: Wild World | 128 MiB (inferred) | `1D80F1AD` |
 | `block0-006` | Professor Layton and the Curious Village | 128 MiB (inferred) | `1580F1EC` |
 | `block0-007` | Dora the Explorer: Saves the Snow Princess | 256 MiB (inferred) | `9510DAEC` |
+| `mario-kart-ds` | Mario Kart DS | 256 MiB (inferred) | `1580DAEC` |
 
-Inferred capacities are based on NAND ID. All six maps point to `0x40000`.
+Inferred capacities are based on NAND ID. All seven maps point to `0x40000`.
 The captured targets are firmware, so the banners don’t prove the games still
-boot. A separate pre-modification NSMB dump prefix does show a game header there.
+boot. Apache Thunder’s Mario Kart DS capture predates the safe-mode conversion.
+Its original main and spare CRCs and both anchor sectors were verified
+before stripping the banners. A separate pre-modification NSMB dump prefix does show a game header there.
 Its used map fits 128 MiB NAND, but the unused table tail extends beyond the
 chip. Validate the used entries, not the entire table.
 
