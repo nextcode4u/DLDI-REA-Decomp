@@ -32,6 +32,7 @@ Capacity is the reported or probed NAND size, not the download size.
 | [N-Card, N CARD banner](n-card-8gbit-n-card-banner-janni9009.zip) | 1 GiB | `2514D3EC` | Janni9009 |
 | [DS Linker](ds-linker-16gbit-janni9009.zip) | 2 GiB | `2555D5EC` | Janni9009 |
 | [NeoFlash MK5 (original)](neoflash-mk5-16gbit-janni9009.zip) | 2 GiB | `2555D5EC` | Janni9009 |
+| [NeoFlash MK5 DX](neoflash-mk5-dx-16gbit-sylverrez.zip) | 2 GiB | `2555D5EC` | SylverReZ |
 
 Each backup contains 256 KiB main and 8 KiB spare (128 pages, 2 KiB main +
 64 bytes spare per page). The patched 8 Gbit DS Linker reference has hashes and
@@ -44,6 +45,11 @@ manifests. [SHA-256 checksums](SHA256SUMS)
 - Some Fire Card and DS Linker captures have identical block-0 bytes but
   different NAND IDs or anchors. Keep each capture with its own manifest.
   The ExpressCard before/after uDisk 1.45 backups also have different anchors.
+- SylverReZ’s reported MK5 DX shows the `NEO MK5 GIGA Cart` banner. Both
+  backup CRCs and recorded anchor CRCs match. Check Cart identified stock
+  safe mode at `0x20000` and a uDisk 1.45 layout at `0x80000`. FAT mounted
+  read-only, but `xmenu.dat` and `DSYSTEM` were missing at capture time.
+  This is a reference backup, not a tested restore.
 
 ## Banner-stripped bootleg captures
 
