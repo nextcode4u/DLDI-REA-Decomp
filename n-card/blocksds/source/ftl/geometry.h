@@ -27,10 +27,12 @@ static inline bool nrio_decode_geometry(uint32_t id, struct nrio_geometry *out)
         default: return false;
     }
     // These profiles use 2 KiB pages and reserve the first 64 erase blocks.
-    unsigned pages = id & (UINT32_C(0x20) << 24) ? 128 : 64;
+    const bool large_block = (id & (UINT32_C(0x20) << 24)) != 0;
+    const unsigned pages = large_block ? 128 : 64;
     out->physical_sectors = scale << 18;
     out->reserved_bytes = pages << 17;
-    out->data_blocks = (out->physical_sectors / (pages * 4)) - 64;
+    // With 512-byte sectors each erase block contains 256 or 512 sectors.
+    out->data_blocks = (out->physical_sectors >> (large_block ? 9 : 8)) - 64;
     out->pages_per_block = pages;
     return true;
 }

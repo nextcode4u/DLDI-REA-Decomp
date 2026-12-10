@@ -63,25 +63,29 @@ bool nrio_fifo_write(const u8 *input)
     return nrio_wait_card_idle();
 }
 
-/* Accumulate parity over the 512 data bytes, separately from FIFO framing. */
+/* Accumulate parity over the 512 data bytes, separately from FIFO framing.
+ * Keep the ARM ECC loop out of its callers so it keeps its ISA and -O3.
+ * Shared XOR pairs feed both row and word-index parity. Overall parity is
+ * the parity of all data words XORed together.
+ */
+__attribute__((optimize("O3"), noinline))
 void nrio_fifo_ecc(const u8 *input, u8 *ecc)
 {
     // The public sector callbacks bounce unaligned buffers before ECC I/O.
     const SectorWord *words = (const SectorWord *)input;
     u32 all = 0, bit0 = 0, bit1 = 0, bit2 = 0, row = 0;
-    bool odd = false;
     for (unsigned i = 0; i < SECTOR_WORDS / 8; ++i, words += 8) {
         const u32 w0 = words[0], w1 = words[1], w2 = words[2], w3 = words[3];
         const u32 w4 = words[4], w5 = words[5], w6 = words[6], w7 = words[7];
-        const u32 group = w0 ^ w1 ^ w2 ^ w3 ^ w4 ^ w5 ^ w6 ^ w7;
-        bit0 ^= w1 ^ w3 ^ w5 ^ w7;
-        bit1 ^= w2 ^ w3 ^ w6 ^ w7;
-        bit2 ^= w4 ^ w5 ^ w6 ^ w7;
+        const u32 pair01 = w0 ^ w1, pair23 = w2 ^ w3;
+        const u32 pair45 = w4 ^ w5, pair67 = w6 ^ w7;
+        const u32 upper = pair45 ^ pair67;
+        const u32 group = (pair01 ^ pair23) ^ upper;
+        bit0 ^= (w1 ^ w3) ^ (w5 ^ w7);
+        bit1 ^= pair23 ^ pair67;
+        bit2 ^= upper;
         all ^= group;
-        if (odd_parity(group)) {
-            row ^= i;
-            odd = !odd;
-        }
+        if (odd_parity(group)) row ^= i;
     }
-    finish_ecc(ecc, all, bit0, bit1, bit2, row, odd);
+    finish_ecc(ecc, all, bit0, bit1, bit2, row, odd_parity(all));
 }

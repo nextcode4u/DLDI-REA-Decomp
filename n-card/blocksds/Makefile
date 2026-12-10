@@ -17,14 +17,15 @@ BUILD := build
 # The ELF and map are useful when debugging. Only the .dldi gets patched into an app.
 ELF  := $(BUILD)/nrio.elf
 DLDI := $(BUILD)/nrio.dldi
-SOURCE_DIRS := dldi card nand ftl system
+SOURCE_DIRS := dldi card nand ftl
 SOURCES := $(foreach dir,$(SOURCE_DIRS),$(wildcard source/$(dir)/*.c))
 # The DLDI header must be the first input to .crt0.
-OBJECTS := $(addprefix $(BUILD)/,dldi/header.o system/divide.o) \
+OBJECTS := $(addprefix $(BUILD)/,dldi/header.o) \
            $(SOURCES:source/%.c=$(BUILD)/%.o)
 
 # Same ARM7TDMI target and specs as the SDK's DLDI template. The driver is
-# freestanding and uses libgcc arithmetic helpers, not an SDK runtime.
+# freestanding. Linking libgcc allows compiler helpers if a future build
+# emits them, without pulling in the SDK runtime.
 ARCH := -mcpu=arm7tdmi -mthumb -mthumb-interwork
 INCLUDES := -isystem "$(BLOCKSDS)/libs/libnds/include"
 OPT := -Os -ffreestanding -ffunction-sections -fdata-sections
@@ -36,7 +37,7 @@ LINK := -nostdlib -T layout-checks.ld -Wl,--pic-veneer,--emit-relocs,-Map,$(BUIL
 $(BUILD)/ftl/%.o: MODE_FLAGS := -flto
 
 # Use ARM for the command and bulk FIFO loops, Thumb elsewhere.
-$(BUILD)/card/bus.o $(BUILD)/card/fifo.o: MODE_FLAGS := -marm
+$(BUILD)/card/bus.o $(BUILD)/card/fifo.o $(BUILD)/card/nand_transfer.o: MODE_FLAGS := -marm
 
 # Use make VERBOSE=1 (or V=1) to print the full compiler commands.
 ifeq ($(filter 1,$(V) $(VERBOSE)),)

@@ -26,7 +26,8 @@ are shared by the page code and the FTL.
   caches are invalid until first use, then built the same way. Incomplete
   replacements are recovered from the on-flash markers without a NAND write
   during startup. The BSS holds ordinary reusable buffers and mapping state,
-  not preloaded file data.
+  not preloaded file data. Static storage reserves that memory in the driver
+  slot but does not put zero bytes in the driver file.
 - Give Slot-1 to the CPU executing the callbacks. Serialize calls to this
   driver and don't share the cart bus with another operation mid-transfer.
   When ARM7 serves ARM9 callers, the host handles buffer visibility and
@@ -49,10 +50,24 @@ There is no interface struct or wrapper layer to strip out.
 An application such as nrio-usb-disk can link hot routines into ARM9 ITCM
 if it owns that memory. The standalone DLDI cannot assume the host's ITCM
 layout or that it is running on ARM9. Keep ITCM placement in the app's build.
-Keep the command and FIFO code (`bus.c` and `fifo.c`) compiled as ARMv4T
-ARM and the remaining C as Thumb. Link with position-independent
-interworking veneers and check relocation, BSS size, and hardware
-behavior when changing the build.
+Keep the command, FIFO, and NAND transfer code (`bus.c`, `fifo.c`, and
+`nand_transfer.c`) in ARM and the remaining C in Thumb. The sector ECC
+loop uses `-O3` and stays out of line, so it cannot become Thumb when
+integrated into a Thumb caller. Its parity helpers inline within ARM.
+Link with position-independent interworking veneers and check relocation,
+BSS size, and hardware behavior when changing the build.
+
+The tuned source was also tested in lifehackerhansol's DLDI checkout at
+`c354be4`, with that repository's common header and SDK linker script.
+Its `.arm.c` build rule handles the three ARM files. Scope non-LTO builds
+of those files and position-independent veneers to NRIO, leaving the other
+drivers' settings alone. Keeping these ARM functions out of LTO also
+keeps the NAND entry points available for the host test harness. This
+configuration used 15,672 bytes including BSS, leaving 712 bytes in the
+slot. It completed sequential reads and writes on hardware, but the
+standalone build was slightly faster in that run (4.218 vs 4.181 MB/s
+for 2 MiB reads). The standalone build remains the default.
+[Integration baseline](https://github.com/lifehackerhansol/DLDI/commit/c354be400b79b49b9805e29eaf7f74121cae2f66)
 [DS-Homebrew BlocksDS drivers](https://github.com/DS-Homebrew/DLDI/tree/master/blocksds)
 
 ## Open checks
@@ -72,6 +87,27 @@ behavior when changing the build.
   license of the reconstruction.
 
 ## Verification of this port
+
+The two supported erase block sizes determine the shifts used for NAND
+geometry and zone map decoding. Neither needs a runtime divide, and the
+current build has no `__aeabi_uidiv` or `__aeabi_idiv0` symbol. Constant
+loop bounds still use ordinary C division for readability.
+
+In a relocated ARMv4T/MMIO replay, a ready-FIFO sector write with ECC
+used 2,351 instructions instead of 2,569. An ECC read used 1,875 instead
+of 2,095. Plain reads were unchanged. All 4,162 ECC vectors matched,
+including all single-bit inputs. These counts do not measure physical
+bus or NAND wait times.
+
+One hardware A/B run of the standalone build showed identical 2 MiB read
+throughput (4.219 MB/s), and 1 KiB write throughput went from 1.943 to
+1.978 MB/s. The observed write gain was about 1–2%, not yet a repeatability
+result. Compiling all of the NAND transfer code at `-O3` cost space and
+did not improve the replay. An ARM `-O3` correction routine saved only
+five instructions in the matching-ECC case and added 112 bytes, so it
+was left out. The SDIO CRC16 example is a useful build convention, not
+the same algorithm as NAND ECC.
+[SDIO CRC16 example](https://github.com/DS-Homebrew/DLDI/blob/master/blocksds/source/libcart/sdcrc16.arm.c)
 
 Host tests exercise relocated callbacks on an ARMv4T CPU model. Startup
 with deliberately uncleared BSS, retry after a failed probe, and remount

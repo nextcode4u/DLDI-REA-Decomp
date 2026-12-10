@@ -48,8 +48,8 @@ running the callbacks. BlocksDS can select ARM7 in Auto, or an app can
 call `dldiSetMode(DLDI_MODE_ARM9)` before mounting.
 
 The driver uses ordinary sections and requires only `FIX_BSS` beyond normal
-header relocation. The build measured 10,280 bytes on disk and 15,448 bytes
-including BSS, leaving 936 bytes in a 16 KiB slot. The linker checks that
+header relocation. The build measured 10,072 bytes on disk and 15,244 bytes
+including BSS, leaving 1,140 bytes in a 16 KiB slot. The linker checks that
 at least 512 bytes remain for the BlocksDS default FAT cache. Startup
 invalidates the previous mount and rebuilds the mapping from NAND without
 clearing the whole workspace.

@@ -99,13 +99,15 @@ void nrio_load_physical_block_table(void)
 
         u32 *blocks = nrio_physical_block_table;
         const u16 *encoded = nrio_page_buffer + (nrio_current_zone & 15) * 64;
+        // Geometry has already validated 64 or 128 pages per erase block.
+        const unsigned erase_shift = nrio_sectors_per_block_shift + 11;
+        const u32 erase_mask = (1u << erase_shift) - 1;
         unsigned i = 0;
         do {
             u16 entry = encoded[i];
             u32 offset = (u32)(u16)((entry >> 8) | (entry << 8)) << 16;
-            const u32 erase_size = (u32)nrio_pages_per_block << 11;
-            blocks[i] = offset < nrio_nand_data_base || (offset & (erase_size - 1)) ?
-                        ~0u : (offset - nrio_nand_data_base) / erase_size;
+            blocks[i] = offset < nrio_nand_data_base || (offset & erase_mask) ?
+                        ~0u : ((offset - nrio_nand_data_base) >> erase_shift);
         } while (++i != 64);
     }
 }
