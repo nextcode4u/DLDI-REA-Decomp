@@ -83,3 +83,17 @@ add a write cache or remove transfer timeouts.
 To repeat the comparison, use the same [DLDI benchmark](https://github.com/asiekierka/dldi-driver-benchmark),
 cart, and `benchmark_pad.bin` for both runs. Select ARM9, set **C buffer
 size** to **4096**, and swap only the DLDI.
+
+## Checked V2 sector reads
+
+The normal filesystem read path votes across the three 24-bit spare ECC
+copies per sector. A data-bit correction happens in memory and is checked
+again. An isolated ECC-bit error leaves data unchanged. A missing majority
+or uncorrectable syndrome fails the request and invalidates the mount.
+Discard the entire failed request. Restore a clean source before remounting.
+There is no scrub write. Raw NAND reads, B7 accesses and internal block
+copy operations are separate paths. Earlier speed numbers predate this check.
+
+Run `sh tests/driver-ecc.sh` from this directory. From the parent n-card
+directory, with the existing format fixture built, also run
+`python3 blocksds/tests/arm-ecc.py blocksds/build/nrio.elf blocksds/build/format-host.so`.

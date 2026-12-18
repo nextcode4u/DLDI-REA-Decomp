@@ -76,8 +76,7 @@ for 2 MiB reads). The standalone build remains the default.
   forced ARM7 mode on a cartridge. SDK dispatch tests verify CPU selection
   and Slot-1 ownership, not actual NAND timing. Keep ARM9 forced when
   comparing the existing throughput runs.
-- The ordinary read path streams data without checking ECC. In internal
-  page staging, the ECC correction result is currently ignored, including
+- Ordinary sector reads now check ECC. In internal page staging, the ECC correction result is currently ignored, including
   the uncorrectable case. Audit how to report failure during map reads and
   block copies before changing the write path. A useful next test is an
   injected two-bit page error that proves the bad data is neither
