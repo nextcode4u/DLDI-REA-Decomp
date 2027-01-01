@@ -2,7 +2,11 @@
 
 [Download safe-replacement.nds](https://raw.githubusercontent.com/nextcode4u/DLDI-REA-Decomp/main/n-card/recovery/safe-mode/universal/safe-replacement.nds) · [SHA-256](SHA256SUMS)
 
-**DSi cold boot verified on one 16 Gbit DS-Linker.** With XuluDisk already installed, the cart booted into XuluMenu after safe-mode replacement. Two EeviCart readbacks matched this download. All 163 sectors also matched through the startup map. This tested the `1918027E` route. Physical verification of the `1118027E` route, USB recovery and single-game cart conversion is still pending.
+**DSi cold boot verified on one 16 Gbit DS-Linker.** With XuluDisk already installed, the cart booted into XuluMenu after safe-mode replacement. Two EeviCart readbacks matched this download. All 163 sectors also matched through the startup map. This tested the `1918027E` route.
+
+**ExpressCard** also passed an owner-reported hardware test. The ARM7 boot signal for that unit is unconfirmed.
+
+Physical verification of the `1118027E` route, USB recovery and single-game cart conversion is still pending.
 
 Keep working safe mode in place. Back up block 0 before testing.
 
