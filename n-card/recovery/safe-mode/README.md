@@ -1,5 +1,7 @@
 # N-Card safe-mode downloads for nrioTool 2.3
 
+**[Experimental universal safe mode](universal/)** is available for development testing. Version 2.3 requires the model-specific files below.
+
 **Converting a single-game cart?** Use the [direct-boot conversion guide](https://github.com/nextcode4u/flashcart-guides/blob/bf1525c83436bc1555350d769b1af4d9915742ed/docs/tutorials/ncard-conversion.md). Its two downloads are for the conversion procedure.
 
 **Already have stock safe mode?** Back up block 0 and use **Patch safe mode for DSi** in nrioTool when available. That option uses the cart’s own firmware.
